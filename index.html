@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DDoS Attack Visualization - Global Threat Map</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <div id="container">
+        <!-- 3D Globe Canvas -->
+        <canvas id="globe-canvas"></canvas>
+
+        <!-- UI Overlay -->
+        <div id="ui-overlay">
+            <!-- Header -->
+            <div id="header">
+                <h1>DDoS Attack Visualization</h1>
+                <div id="status-indicator">
+                    <span class="status-dot live"></span>
+                    <span>LIVE</span>
+                </div>
+            </div>
+
+            <!-- Statistics Panel -->
+            <div id="stats-panel" class="panel">
+                <h2>Real-Time Statistics</h2>
+                <div class="stat-group">
+                    <div class="stat">
+                        <span class="stat-label">Active Attacks</span>
+                        <span class="stat-value" id="active-attacks">0</span>
+                    </div>
+                    <div class="stat">
+                        <span class="stat-label">Total Bandwidth</span>
+                        <span class="stat-value" id="total-bandwidth">0 Gbps</span>
+                    </div>
+                    <div class="stat">
+                        <span class="stat-label">Unique Sources</span>
+                        <span class="stat-value" id="unique-sources">0</span>
+                    </div>
+                    <div class="stat">
+                        <span class="stat-label">Unique Targets</span>
+                        <span class="stat-value" id="unique-targets">0</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Controls Panel -->
+            <div id="controls-panel" class="panel">
+                <h2>Controls</h2>
+
+                <!-- Attack Type Filter -->
+                <div class="control-group">
+                    <label>Attack Types</label>
+                    <div class="checkbox-group">
+                        <label>
+                            <input type="checkbox" id="filter-volumetric" checked>
+                            <span class="attack-type volumetric">Volumetric</span>
+                        </label>
+                        <label>
+                            <input type="checkbox" id="filter-protocol" checked>
+                            <span class="attack-type protocol">Protocol</span>
+                        </label>
+                        <label>
+                            <input type="checkbox" id="filter-application" checked>
+                            <span class="attack-type application">Application</span>
+                        </label>
+                    </div>
+                </div>
+
+                <!-- Animation Speed -->
+                <div class="control-group">
+                    <label for="speed-slider">Animation Speed: <span id="speed-value">1.0x</span></label>
+                    <input type="range" id="speed-slider" min="0.1" max="3.0" step="0.1" value="1.0">
+                </div>
+
+                <!-- Attack Size Threshold -->
+                <div class="control-group">
+                    <label for="threshold-slider">Min Attack Size: <span id="threshold-value">0 Mbps</span></label>
+                    <input type="range" id="threshold-slider" min="0" max="1000" step="10" value="0">
+                </div>
+
+                <!-- View Options -->
+                <div class="control-group">
+                    <label>View Options</label>
+                    <div class="checkbox-group">
+                        <label>
+                            <input type="checkbox" id="show-heatmap">
+                            <span>Show Heatmap</span>
+                        </label>
+                        <label>
+                            <input type="checkbox" id="auto-rotate" checked>
+                            <span>Auto-Rotate Globe</span>
+                        </label>
+                        <label>
+                            <input type="checkbox" id="show-city-markers" checked>
+                            <span>Show City Markers</span>
+                        </label>
+                        <label>
+                            <input type="checkbox" id="show-labels" checked>
+                            <span>Show Labels</span>
+                        </label>
+                    </div>
+                </div>
+
+                <!-- Playback Controls -->
+                <div class="control-group">
+                    <label>Playback</label>
+                    <div class="button-group">
+                        <button id="pause-btn">Pause</button>
+                        <button id="reset-btn">Reset View</button>
+                        <button id="export-btn">Export Data</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Attack Details Panel (Hidden by default) -->
+            <div id="details-panel" class="panel hidden">
+                <h2>Attack Details</h2>
+                <button id="close-details">×</button>
+                <div id="attack-details-content">
+                    <!-- Dynamically populated -->
+                </div>
+            </div>
+
+            <!-- Legend -->
+            <div id="legend" class="panel">
+                <h3>Attack Types</h3>
+                <div class="legend-item">
+                    <span class="legend-color volumetric"></span>
+                    <span>Volumetric (UDP/ICMP Flood)</span>
+                </div>
+                <div class="legend-item">
+                    <span class="legend-color protocol"></span>
+                    <span>Protocol (SYN Flood)</span>
+                </div>
+                <div class="legend-item">
+                    <span class="legend-color application"></span>
+                    <span>Application (HTTP/DNS)</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Loading Screen -->
+        <div id="loading-screen">
+            <div class="loader"></div>
+            <p>Loading Globe...</p>
+        </div>
+    </div>
+
+    <!-- Three.js Library -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+
+    <!-- Application Scripts -->
+    <script src="data.js"></script>
+    <script src="globe.js"></script>
+    <script src="attacks.js"></script>
+    <script src="controls.js"></script>
+    <script src="main.js"></script>
+</body>
+</html>
