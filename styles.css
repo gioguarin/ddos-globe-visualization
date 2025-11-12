@@ -48,6 +48,7 @@ body {
     display: flex;
     align-items: center;
     gap: 20px;
+    flex-wrap: wrap;
 }
 
 #header h1 {
@@ -55,6 +56,50 @@ body {
     font-weight: 600;
     color: #00d9ff;
     text-shadow: 0 0 10px rgba(0, 217, 255, 0.5);
+}
+
+/* Toolbar */
+#toolbar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: rgba(0, 0, 0, 0.6);
+    padding: 6px 10px;
+    border-radius: 20px;
+    border: 1px solid rgba(0, 217, 255, 0.3);
+}
+
+#toolbar button {
+    background: rgba(0, 217, 255, 0.1);
+    color: #00d9ff;
+    border: 1px solid rgba(0, 217, 255, 0.3);
+    padding: 6px 12px;
+    border-radius: 4px;
+    cursor: pointer;
+    font-size: 16px;
+    transition: all 0.3s;
+    min-width: 40px;
+}
+
+#toolbar button:hover {
+    background: rgba(0, 217, 255, 0.3);
+    box-shadow: 0 0 10px rgba(0, 217, 255, 0.5);
+}
+
+#toolbar button.active {
+    background: rgba(0, 217, 255, 0.3);
+    border-color: #00d9ff;
+}
+
+#fps-counter {
+    font-size: 12px;
+    color: #4caf50;
+    padding: 4px 10px;
+    background: rgba(0, 0, 0, 0.5);
+    border-radius: 4px;
+    font-family: 'Courier New', monospace;
+    min-width: 70px;
+    text-align: center;
 }
 
 #status-indicator {
@@ -310,6 +355,21 @@ button:active {
     background: rgba(255, 82, 82, 0.1);
 }
 
+#copy-details {
+    position: absolute;
+    top: 10px;
+    right: 50px;
+    padding: 6px 12px;
+    font-size: 12px;
+    background: rgba(0, 217, 255, 0.1);
+    border: 1px solid #00d9ff;
+    color: #00d9ff;
+}
+
+#copy-details:hover {
+    background: rgba(0, 217, 255, 0.2);
+}
+
 #attack-details-content {
     margin-top: 10px;
 }
@@ -369,6 +429,152 @@ button:active {
     box-shadow: 0 0 10px #4caf50;
 }
 
+/* Attack Log Panel */
+#attack-log-panel {
+    position: absolute;
+    bottom: 20px;
+    left: 20px;
+    width: 450px;
+    max-height: 350px;
+}
+
+#attack-log-content {
+    max-height: 250px;
+    overflow-y: auto;
+    font-size: 11px;
+    font-family: 'Courier New', monospace;
+}
+
+#attack-log-content::-webkit-scrollbar {
+    width: 6px;
+}
+
+#attack-log-content::-webkit-scrollbar-track {
+    background: rgba(0, 0, 0, 0.2);
+    border-radius: 3px;
+}
+
+#attack-log-content::-webkit-scrollbar-thumb {
+    background: rgba(0, 217, 255, 0.3);
+    border-radius: 3px;
+}
+
+.log-entry {
+    padding: 8px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+    transition: all 0.2s;
+    animation: slideIn 0.3s ease-out;
+    cursor: pointer;
+    border-left: 3px solid transparent;
+}
+
+@keyframes slideIn {
+    from {
+        opacity: 0;
+        transform: translateX(-10px);
+    }
+    to {
+        opacity: 1;
+        transform: translateX(0);
+    }
+}
+
+.log-entry:hover {
+    background: rgba(0, 217, 255, 0.1);
+    border-left-color: #00d9ff;
+}
+
+.log-entry.selected {
+    background: rgba(0, 217, 255, 0.15);
+    border-left-color: #00d9ff;
+    box-shadow: 0 0 10px rgba(0, 217, 255, 0.3);
+}
+
+.log-entry-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 4px;
+}
+
+.log-entry-host {
+    color: #00d9ff;
+    font-weight: 600;
+    flex: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    margin-right: 10px;
+}
+
+.log-entry-time {
+    color: #8e8e8e;
+    font-size: 10px;
+    white-space: nowrap;
+}
+
+.log-entry-details {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    margin-top: 4px;
+}
+
+.log-entry-vector {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 11px;
+}
+
+.log-entry-protocol {
+    padding: 2px 6px;
+    border-radius: 3px;
+    font-size: 10px;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.log-entry-source {
+    color: #ffc107;
+    font-size: 10px;
+}
+
+.log-entry-arrow {
+    color: #666;
+    font-size: 12px;
+}
+
+.log-entry-target {
+    color: #ff5252;
+    font-size: 10px;
+    font-weight: 600;
+}
+
+.log-entry-bandwidth {
+    color: #8e8e8e;
+    font-size: 10px;
+}
+
+.log-entry-bandwidth.high {
+    color: #ff5252;
+    font-weight: 600;
+}
+
+.log-entry-bandwidth.medium {
+    color: #ffc107;
+}
+
+.log-entry-duration.active {
+    color: #4caf50;
+    animation: pulse-text 1.5s infinite;
+}
+
+@keyframes pulse-text {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.6; }
+}
+
 /* Loading Screen */
 #loading-screen {
     position: absolute;
@@ -426,6 +632,65 @@ button:active {
 
 .tooltip.visible {
     display: block;
+}
+
+/* Light Theme */
+body.light-theme {
+    background: #f0f4f8;
+    color: #1a1a1a;
+}
+
+body.light-theme .panel {
+    background: rgba(255, 255, 255, 0.95);
+    border: 1px solid rgba(0, 100, 150, 0.2);
+}
+
+body.light-theme #header h1 {
+    color: #0077cc;
+    text-shadow: 0 0 10px rgba(0, 119, 204, 0.3);
+}
+
+body.light-theme .stat-value {
+    color: #0077cc;
+}
+
+body.light-theme .stat-label,
+body.light-theme .control-group label,
+body.light-theme .detail-label {
+    color: #555;
+}
+
+body.light-theme button {
+    background: rgba(0, 119, 204, 0.1);
+    color: #0077cc;
+    border: 1px solid #0077cc;
+}
+
+body.light-theme button:hover {
+    background: rgba(0, 119, 204, 0.2);
+}
+
+body.light-theme #toolbar,
+body.light-theme #status-indicator {
+    background: rgba(255, 255, 255, 0.8);
+    border: 1px solid rgba(0, 119, 204, 0.3);
+}
+
+body.light-theme .log-entry {
+    border-bottom: 1px solid rgba(0, 0, 0, 0.1);
+}
+
+body.light-theme .log-entry:hover {
+    background: rgba(0, 119, 204, 0.05);
+}
+
+body.light-theme .log-entry.selected {
+    background: rgba(0, 119, 204, 0.1);
+    border-left-color: #0077cc;
+}
+
+body.light-theme input[type="range"] {
+    background: rgba(0, 0, 0, 0.1);
 }
 
 /* Responsive Design */

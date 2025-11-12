@@ -7,6 +7,7 @@ class AttackVisualizer {
         this.scene = globe.getScene();
         this.globeMesh = globe.getGlobe();
         this.globeRadius = globe.getGlobeRadius();
+        this.map2d = null; // Will be set by main app
 
         // Visual elements
         this.attackArcs = new Map();
@@ -68,12 +69,17 @@ class AttackVisualizer {
     }
 
     // Create attack arc (curved line between source and target)
-    createAttackArc(sourcePos, targetPos, color) {
+    createAttackArc(sourcePos, targetPos, color, attackType, bandwidth) {
         // Calculate arc height based on distance
         const distance = sourcePos.distanceTo(targetPos);
-        const arcHeight = distance * 0.3;
 
-        // Create curve
+        // Increase arc height significantly, especially for long distances
+        // Use a more aggressive formula to ensure arcs clear the globe
+        const baseHeight = distance * 0.5; // Increased from 0.3
+        const extraHeight = Math.min(distance * 0.2, this.globeRadius * 0.3); // Additional height for very long arcs
+        const arcHeight = baseHeight + extraHeight;
+
+        // Create curve with elevated midpoint
         const midPoint = new THREE.Vector3()
             .addVectors(sourcePos, targetPos)
             .multiplyScalar(0.5)
@@ -86,26 +92,60 @@ class AttackVisualizer {
             targetPos
         );
 
-        // Create line geometry
-        const points = curve.getPoints(50);
-        const geometry = new THREE.BufferGeometry().setFromPoints(points);
+        // Create line geometry with more points for Layer 7 attacks
+        const pointCount = attackType === 'application' ? 80 : 50;
+        const points = curve.getPoints(pointCount);
 
-        const material = new THREE.LineBasicMaterial({
-            color: color,
-            transparent: true,
-            opacity: 0.6,
-            linewidth: 2
-        });
+        // Calculate arc thickness based on bandwidth (1-10 scale)
+        const thickness = Math.min(Math.max(bandwidth / 500, 1), 10);
 
-        const arc = new THREE.Line(geometry, material);
+        // Create tube geometry instead of line for variable thickness
+        const tubeGeometry = new THREE.TubeGeometry(
+            curve,
+            pointCount,
+            thickness * 0.3, // radius based on attack size
+            8, // radial segments
+            false // closed
+        );
+
+        // Calculate opacity based on bandwidth (larger attacks more opaque)
+        const opacity = Math.min(0.4 + (bandwidth / 5000) * 0.4, 0.8);
+
+        // Use different material for Layer 7 attacks
+        const material = attackType === 'application'
+            ? new THREE.MeshBasicMaterial({
+                color: color,
+                transparent: true,
+                opacity: opacity * 0.9,
+                side: THREE.DoubleSide
+            })
+            : new THREE.MeshBasicMaterial({
+                color: color,
+                transparent: true,
+                opacity: opacity,
+                side: THREE.DoubleSide
+            });
+
+        const arc = new THREE.Mesh(tubeGeometry, material);
+
         arc.userData.curve = curve;
+        arc.userData.attackType = attackType;
+        arc.userData.bandwidth = bandwidth;
+        arc.userData.thickness = thickness;
+
+        // Add pulsing effect for large attacks
+        if (bandwidth > 1000) {
+            arc.userData.pulseSpeed = 0.03;
+            arc.userData.baseOpacity = opacity;
+        }
 
         return arc;
     }
 
     // Create particle system for attack trajectory
-    createParticleSystem(curve, color, speed) {
-        const particleCount = 30;
+    createParticleSystem(curve, color, speed, attackType) {
+        // Layer 7 attacks have more, smaller particles to represent individual requests
+        const particleCount = attackType === 'application' ? 50 : 30;
         const geometry = new THREE.BufferGeometry();
         const positions = new Float32Array(particleCount * 3);
         const colors = new Float32Array(particleCount * 3);
@@ -125,7 +165,10 @@ class AttackVisualizer {
             colors[i * 3 + 1] = colorObj.g;
             colors[i * 3 + 2] = colorObj.b;
 
-            sizes[i] = Math.random() * 3 + 2;
+            // Smaller particles for Layer 7 attacks
+            sizes[i] = attackType === 'application'
+                ? Math.random() * 2 + 1
+                : Math.random() * 3 + 2;
         }
 
         geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
@@ -133,10 +176,10 @@ class AttackVisualizer {
         geometry.setAttribute('size', new THREE.BufferAttribute(sizes, 1));
 
         const material = new THREE.PointsMaterial({
-            size: 3,
+            size: attackType === 'application' ? 2 : 3,
             vertexColors: true,
             transparent: true,
-            opacity: 0.8,
+            opacity: attackType === 'application' ? 0.9 : 0.8,
             blending: THREE.AdditiveBlending,
             depthWrite: false
         });
@@ -146,8 +189,9 @@ class AttackVisualizer {
         particles.userData = {
             curve: curve,
             progress: 0,
-            speed: speed,
-            particleCount: particleCount
+            speed: attackType === 'application' ? speed * 1.5 : speed, // Faster for Layer 7
+            particleCount: particleCount,
+            attackType: attackType
         };
 
         return particles;
@@ -193,14 +237,17 @@ class AttackVisualizer {
         const arc = this.createAttackArc(
             new THREE.Vector3(sourcePos.x, sourcePos.y, sourcePos.z),
             new THREE.Vector3(targetPos.x, targetPos.y, targetPos.z),
-            attack.color
+            attack.color,
+            attack.type,
+            attack.bandwidth
         );
 
         // Create particle system
         const particles = this.createParticleSystem(
             arc.userData.curve,
             attack.color,
-            0.02 * this.animationSpeed
+            0.02 * this.animationSpeed,
+            attack.type
         );
 
         // Add to globe (so they rotate with it)
@@ -214,6 +261,11 @@ class AttackVisualizer {
         this.attackNodes.set(`${attack.id}-target`, targetNode);
         this.attackArcs.set(attack.id, arc);
         this.particles.set(attack.id, particles);
+
+        // Add to 2D map if enabled
+        if (this.map2d && this.map2d.isEnabled()) {
+            this.map2d.addAttackArc2D(attack);
+        }
 
         // Update heatmap
         if (this.heatmapEnabled) {
@@ -249,6 +301,11 @@ class AttackVisualizer {
         if (particles) {
             this.globeMesh.remove(particles);
             this.particles.delete(attackId);
+        }
+
+        // Remove from 2D map if exists
+        if (this.map2d) {
+            this.map2d.removeAttackArc2D(attackId);
         }
     }
 
@@ -292,16 +349,25 @@ class AttackVisualizer {
             particleSystem.geometry.attributes.position.needsUpdate = true;
         });
 
-        // Fade out arcs slightly based on age
+        // Animate arcs: pulsing for large attacks and fade out based on age
+        const time = Date.now() * 0.001;
         this.attackArcs.forEach((arc, attackId) => {
             const attack = this.attackData.activeAttacks.get(attackId);
             if (attack) {
                 const age = Date.now() - attack.startTime;
                 const fadeStart = attack.duration * 0.7;
 
+                // Pulse large attacks
+                if (arc.userData.pulseSpeed && arc.userData.baseOpacity) {
+                    const pulse = Math.sin(time * arc.userData.pulseSpeed) * 0.15 + 1;
+                    arc.material.opacity = arc.userData.baseOpacity * pulse;
+                }
+
+                // Fade out near end of duration
                 if (age > fadeStart) {
                     const fadeProgress = (age - fadeStart) / (attack.duration - fadeStart);
-                    arc.material.opacity = 0.6 * (1 - fadeProgress);
+                    const currentOpacity = arc.material.opacity;
+                    arc.material.opacity = currentOpacity * (1 - fadeProgress * 0.7);
                 }
             }
         });

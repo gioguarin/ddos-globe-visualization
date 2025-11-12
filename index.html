@@ -20,6 +20,14 @@
                     <span class="status-dot live"></span>
                     <span>LIVE</span>
                 </div>
+                <div id="toolbar">
+                    <button id="view-toggle" title="Toggle 2D/3D View">🗺️</button>
+                    <button id="theme-toggle" title="Toggle Dark/Light Theme">🌓</button>
+                    <button id="fullscreen-btn" title="Toggle Fullscreen">⛶</button>
+                    <button id="screenshot-btn" title="Take Screenshot">📷</button>
+                    <button id="sound-toggle" title="Toggle Sound Effects">🔊</button>
+                    <div id="fps-counter" title="Frames Per Second">FPS: 60</div>
+                </div>
             </div>
 
             <!-- Statistics Panel -->
@@ -41,6 +49,16 @@
                     <div class="stat">
                         <span class="stat-label">Unique Targets</span>
                         <span class="stat-value" id="unique-targets">0</span>
+                    </div>
+                </div>
+                <div class="stat-group" style="border-top: 1px solid #333; padding-top: 10px; margin-top: 10px;">
+                    <div class="stat" style="grid-column: 1 / -1;">
+                        <span class="stat-label" style="color: #4caf50;">Layer 7 Attacks</span>
+                        <span class="stat-value" id="layer7-attacks">0</span>
+                    </div>
+                    <div class="stat" style="grid-column: 1 / -1;">
+                        <span class="stat-label" style="color: #4caf50;">Total Requests/sec</span>
+                        <span class="stat-value" id="layer7-requests">0</span>
                     </div>
                 </div>
             </div>
@@ -103,6 +121,21 @@
                     </div>
                 </div>
 
+                <!-- Satellite Options -->
+                <div class="control-group">
+                    <label>Satellites</label>
+                    <div class="checkbox-group">
+                        <label>
+                            <input type="checkbox" id="show-satellites">
+                            <span>Show Satellites</span>
+                        </label>
+                        <label>
+                            <input type="checkbox" id="show-orbits">
+                            <span>Show Orbit Paths</span>
+                        </label>
+                    </div>
+                </div>
+
                 <!-- Playback Controls -->
                 <div class="control-group">
                     <label>Playback</label>
@@ -118,6 +151,7 @@
             <div id="details-panel" class="panel hidden">
                 <h2>Attack Details</h2>
                 <button id="close-details">×</button>
+                <button id="copy-details" title="Copy Attack Details">📋 Copy</button>
                 <div id="attack-details-content">
                     <!-- Dynamically populated -->
                 </div>
@@ -139,6 +173,14 @@
                     <span>Application (HTTP/DNS)</span>
                 </div>
             </div>
+
+            <!-- Live Attack Log -->
+            <div id="attack-log-panel" class="panel">
+                <h3>Live Attack Log</h3>
+                <div id="attack-log-content">
+                    <!-- Dynamically populated -->
+                </div>
+            </div>
         </div>
 
         <!-- Loading Screen -->
@@ -154,8 +196,11 @@
     <!-- Application Scripts -->
     <script src="data.js"></script>
     <script src="globe.js"></script>
+    <script src="map2d.js"></script>
+    <script src="satellites.js"></script>
     <script src="attacks.js"></script>
     <script src="controls.js"></script>
+    <script src="features.js"></script>
     <script src="main.js"></script>
 </body>
 </html>

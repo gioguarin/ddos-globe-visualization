@@ -8,6 +8,9 @@ class DDoSVisualizationApp {
         this.uiControls = null;
         this.wsManager = null;
         this.tooltip = null;
+        this.satellites = null;
+        this.features = null;
+        this.map2d = null;
 
         // Timing
         this.lastTime = Date.now();
@@ -76,17 +79,33 @@ class DDoSVisualizationApp {
         this.attackVisualizer = new AttackVisualizer(this.globe, this.attackData);
         console.log('[App] Attack visualizer initialized');
 
+        // Initialize satellite system
+        this.satellites = new SatelliteSystem(this.globe);
+        console.log('[App] Satellite system initialized');
+
+        // Initialize 2D map view
+        this.map2d = new Map2D(canvas, this.globe);
+        console.log('[App] 2D map system initialized');
+
+        // Link map2d to attack visualizer
+        this.attackVisualizer.map2d = this.map2d;
+
         // Initialize UI controls
         this.uiControls = new UIControls(
             this.globe,
             this.attackVisualizer,
-            this.attackData
+            this.attackData,
+            this.satellites
         );
         console.log('[App] UI controls initialized');
 
         // Initialize tooltip
         this.tooltip = new TooltipHandler();
         console.log('[App] Tooltip handler initialized');
+
+        // Initialize feature manager (quick wins)
+        this.features = new FeatureManager(this);
+        console.log('[App] Feature manager initialized');
 
         // Setup hover effects
         this.setupHoverEffects();
@@ -200,6 +219,21 @@ class DDoSVisualizationApp {
         // Update attack visualizations
         this.attackVisualizer.update(deltaTime);
 
+        // Update satellites
+        if (this.satellites) {
+            this.satellites.update(deltaTime);
+        }
+
+        // Update highlight markers
+        if (this.uiControls) {
+            this.uiControls.updateHighlightMarkers(deltaTime);
+        }
+
+        // Update FPS counter
+        if (this.features) {
+            this.features.updateFPS();
+        }
+
         // Check for expired attacks and remove their visualizations
         this.cleanupExpiredAttacks();
 
@@ -229,6 +263,11 @@ class DDoSVisualizationApp {
             const attack = this.attackData.generateAttack();
             this.attackData.addAttack(attack);
             this.attackVisualizer.addAttack(attack);
+
+            // Play sound effect
+            if (this.features) {
+                this.features.playAttackSound(attack.type, attack.bandwidth);
+            }
 
             console.log(`[App] Generated attack ${attack.id}: ${attack.type} - ` +
                        `${attack.source.city} → ${attack.target.city} (${attack.bandwidth} Mbps)`);

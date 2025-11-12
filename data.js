@@ -14,6 +14,7 @@ const CITIES = [
     { name: "Paris", country: "France", lat: 48.8566, lon: 2.3522 },
     { name: "Berlin", country: "Germany", lat: 52.5200, lon: 13.4050 },
     { name: "Moscow", country: "Russia", lat: 55.7558, lon: 37.6173 },
+    { name: "St Petersburg", country: "Russia", lat: 59.9343, lon: 30.3351 },
     { name: "Amsterdam", country: "Netherlands", lat: 52.3676, lon: 4.9041 },
     { name: "Stockholm", country: "Sweden", lat: 59.3293, lon: 18.0686 },
 
@@ -21,7 +22,10 @@ const CITIES = [
     { name: "Tokyo", country: "Japan", lat: 35.6762, lon: 139.6503 },
     { name: "Beijing", country: "China", lat: 39.9042, lon: 116.4074 },
     { name: "Shanghai", country: "China", lat: 31.2304, lon: 121.4737 },
+    { name: "Shenzhen", country: "China", lat: 22.5431, lon: 114.0579 },
+    { name: "Guangzhou", country: "China", lat: 23.1291, lon: 113.2644 },
     { name: "Hong Kong", country: "China", lat: 22.3193, lon: 114.1694 },
+    { name: "Pyongyang", country: "North Korea", lat: 39.0392, lon: 125.7625 },
     { name: "Seoul", country: "South Korea", lat: 37.5665, lon: 126.9780 },
     { name: "Singapore", country: "Singapore", lat: 1.3521, lon: 103.8198 },
     { name: "Mumbai", country: "India", lat: 19.0760, lon: 72.8777 },
@@ -38,6 +42,8 @@ const CITIES = [
 
     // Africa
     { name: "Lagos", country: "Nigeria", lat: 6.5244, lon: 3.3792 },
+    { name: "Abuja", country: "Nigeria", lat: 9.0765, lon: 7.3986 },
+    { name: "Victoria", country: "Seychelles", lat: -4.6191, lon: 55.4513 },
     { name: "Johannesburg", country: "South Africa", lat: -26.2041, lon: 28.0473 },
     { name: "Cairo", country: "Egypt", lat: 30.0444, lon: 31.2357 }
 ];
@@ -59,11 +65,47 @@ const ATTACK_TYPES = {
         maxBandwidth: 2000
     },
     application: {
-        name: "Application",
+        name: "Application (Layer 7)",
         color: 0x4caf50,
-        protocols: ["HTTP Flood", "Slowloris", "DNS Query Flood", "SSL Renegotiation"],
-        minBandwidth: 10,
-        maxBandwidth: 1000
+        protocols: [
+            "HTTP Flood",
+            "HTTPS Flood",
+            "Slowloris",
+            "Slow POST",
+            "Slow Read",
+            "HTTP GET Flood",
+            "HTTP POST Flood",
+            "SSL Renegotiation",
+            "DNS Query Flood",
+            "RUDY (R-U-Dead-Yet)",
+            "Sockstress",
+            "WordPress XML-RPC",
+            "API Abuse"
+        ],
+        minBandwidth: 1,
+        maxBandwidth: 500,
+        // Layer 7 specific properties
+        requestsPerSecond: { min: 100, max: 100000 },
+        targetResources: [
+            "/login",
+            "/api/search",
+            "/checkout",
+            "/upload",
+            "/admin",
+            "/api/data",
+            "/graphql",
+            "/wp-xmlrpc.php",
+            "/api/v1/users",
+            "/"
+        ],
+        httpMethods: ["GET", "POST", "PUT", "DELETE", "HEAD", "OPTIONS"],
+        userAgents: [
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64)",
+            "curl/7.68.0",
+            "python-requests/2.25.1",
+            "Go-http-client/1.1",
+            "Bot/1.0"
+        ]
     }
 };
 
@@ -85,7 +127,9 @@ class AttackData {
             activeAttacks: 0,
             totalBandwidth: 0,
             uniqueSources: new Set(),
-            uniqueTargets: new Set()
+            uniqueTargets: new Set(),
+            layer7Attacks: 0,
+            layer7RequestsPerSecond: 0
         };
     }
 
@@ -142,6 +186,29 @@ class AttackData {
             color: typeConfig.color
         };
 
+        // Add Layer 7 specific data
+        if (attackType === 'application') {
+            attack.layer7 = {
+                requestsPerSecond: Math.floor(
+                    Math.random() * (typeConfig.requestsPerSecond.max - typeConfig.requestsPerSecond.min) +
+                    typeConfig.requestsPerSecond.min
+                ),
+                targetResource: typeConfig.targetResources[
+                    Math.floor(Math.random() * typeConfig.targetResources.length)
+                ],
+                httpMethod: typeConfig.httpMethods[
+                    Math.floor(Math.random() * typeConfig.httpMethods.length)
+                ],
+                userAgent: typeConfig.userAgents[
+                    Math.floor(Math.random() * typeConfig.userAgents.length)
+                ],
+                connectionCount: Math.floor(Math.random() * 10000) + 1000,
+                avgResponseTime: Math.floor(Math.random() * 5000) + 100, // ms
+                errorRate: Math.floor(Math.random() * 80) + 20, // percentage
+                payloadSize: Math.floor(Math.random() * 100000) + 1000 // bytes
+            };
+        }
+
         return attack;
     }
 
@@ -183,10 +250,22 @@ class AttackData {
         this.stats.activeAttacks = this.activeAttacks.size;
 
         let totalBandwidth = 0;
+        let layer7Count = 0;
+        let layer7Requests = 0;
+
         this.activeAttacks.forEach(attack => {
             totalBandwidth += attack.bandwidth;
+
+            // Count Layer 7 specific stats
+            if (attack.type === 'application' && attack.layer7) {
+                layer7Count++;
+                layer7Requests += attack.layer7.requestsPerSecond;
+            }
         });
+
         this.stats.totalBandwidth = totalBandwidth;
+        this.stats.layer7Attacks = layer7Count;
+        this.stats.layer7RequestsPerSecond = layer7Requests;
     }
 
     // Get statistics
@@ -195,7 +274,9 @@ class AttackData {
             activeAttacks: this.stats.activeAttacks,
             totalBandwidth: (this.stats.totalBandwidth / 1000).toFixed(2), // Convert to Gbps
             uniqueSources: this.stats.uniqueSources.size,
-            uniqueTargets: this.stats.uniqueTargets.size
+            uniqueTargets: this.stats.uniqueTargets.size,
+            layer7Attacks: this.stats.layer7Attacks,
+            layer7RequestsPerSecond: this.stats.layer7RequestsPerSecond
         };
     }
 

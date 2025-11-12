@@ -74,39 +74,77 @@ class Globe {
     createGlobe() {
         const geometry = new THREE.SphereGeometry(this.globeRadius, 64, 64);
 
-        // Use TextureLoader to load Earth texture
-        const textureLoader = new THREE.TextureLoader();
-
-        // Create material with Earth texture
-        // Using NASA's Blue Marble texture from a CDN
+        // Create material - will be updated when texture loads
         const material = new THREE.MeshPhongMaterial({
-            map: textureLoader.load(
-                'https://raw.githubusercontent.com/turban/webgl-earth/master/images/2_no_clouds_4k.jpg',
-                () => {
-                    console.log('[Globe] Earth texture loaded successfully');
-                },
-                undefined,
-                () => {
-                    console.warn('[Globe] Failed to load Earth texture, using fallback');
-                    // Fallback to a simple blue/green color scheme
-                    material.color.setHex(0x1a4d7a);
-                    material.emissive.setHex(0x0a1929);
-                }
-            ),
-            bumpMap: textureLoader.load(
-                'https://raw.githubusercontent.com/turban/webgl-earth/master/images/elev_bump_4k.jpg'
-            ),
-            bumpScale: 0.5,
-            specularMap: textureLoader.load(
-                'https://raw.githubusercontent.com/turban/webgl-earth/master/images/water_4k.png'
-            ),
+            color: 0x2233ff,
+            emissive: 0x112244,
             specular: new THREE.Color(0x333333),
-            shininess: 5
+            shininess: 5,
+            flatShading: false
         });
 
-        // Create globe mesh
+        // Create globe mesh first
         this.globe = new THREE.Mesh(geometry, material);
         this.scene.add(this.globe);
+
+        // Load Earth texture asynchronously
+        const textureLoader = new THREE.TextureLoader();
+        textureLoader.setCrossOrigin('anonymous');
+
+        console.log('[Globe] Loading Earth texture...');
+
+        // Try primary source
+        textureLoader.load(
+            'https://unpkg.com/three-globe@2.31.0/example/img/earth-blue-marble.jpg',
+            (texture) => {
+                material.map = texture;
+                material.needsUpdate = true;
+                console.log('[Globe] Earth texture loaded successfully');
+            },
+            (progress) => {
+                if (progress.lengthComputable) {
+                    const percent = (progress.loaded / progress.total * 100).toFixed(0);
+                    console.log(`[Globe] Loading texture: ${percent}%`);
+                }
+            },
+            (error) => {
+                console.warn('[Globe] Primary texture failed, trying fallback...');
+                console.error(error);
+
+                // Try alternate CDN
+                textureLoader.load(
+                    'https://cdn.jsdelivr.net/npm/three-globe@2.31.0/example/img/earth-blue-marble.jpg',
+                    (texture) => {
+                        material.map = texture;
+                        material.needsUpdate = true;
+                        console.log('[Globe] Fallback texture loaded successfully');
+                    },
+                    undefined,
+                    (error2) => {
+                        console.warn('[Globe] All texture sources failed, using solid color');
+                        console.error(error2);
+                        // Keep the default blue color
+                        material.color.setHex(0x1a5599);
+                        material.emissive.setHex(0x0a1929);
+                    }
+                );
+            }
+        );
+
+        // Try to load bump map (optional, won't break if it fails)
+        textureLoader.load(
+            'https://unpkg.com/three-globe@2.31.0/example/img/earth-topology.png',
+            (texture) => {
+                material.bumpMap = texture;
+                material.bumpScale = 10;
+                material.needsUpdate = true;
+                console.log('[Globe] Bump map loaded');
+            },
+            undefined,
+            () => {
+                console.log('[Globe] Bump map not available (optional)');
+            }
+        );
 
         // Add grid lines that align with lat/lon coordinates
         this.addGridLines();
@@ -313,7 +351,7 @@ class Globe {
     onWheel(event) {
         event.preventDefault();
         const delta = event.deltaY * 0.5;
-        this.camera.position.z = Math.max(300, Math.min(1000, this.camera.position.z + delta));
+        this.camera.position.z = Math.max(300, Math.min(2500, this.camera.position.z + delta));
     }
 
     onTouchStart(event) {
@@ -417,6 +455,10 @@ class Globe {
 
     getCamera() {
         return this.camera;
+    }
+
+    setCamera(camera) {
+        this.camera = camera;
     }
 
     getRaycaster() {
