@@ -1,206 +1,721 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>DDoS Attack Visualization - Global Threat Map</title>
-    <link rel="stylesheet" href="styles.css">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>GIO GUARIN · LIVE THREAT SIEM — ddos.gioguarin.com</title>
+  <meta name="description" content="Real-time SOCC Threat Intelligence Globe powered by live honeypot SIEM telemetry, 3D WebGL Earth rendering, and 24-hour attack replay.">
+  <link rel="icon" type="image/svg+xml" href="favicon.svg?v=globe2">
+  <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-    <div id="container">
-        <!-- 3D Globe Canvas -->
-        <canvas id="globe-canvas"></canvas>
+  <div id="app-shell">
+    <!-- Top Telemetry Header (56px) -->
+    <header id="top-bar" role="banner">
+      <div class="top-left">
+        <button id="toggle-left-rail" class="icon-btn" title="Toggle Threat Intel Rail ([)" aria-label="Toggle Left Intel Rail">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+            <rect x="1.5" y="2.5" width="13" height="11" rx="1.5" stroke="currentColor" stroke-width="1.3"/>
+            <line x1="5.5" y1="2.5" x2="5.5" y2="13.5" stroke="currentColor" stroke-width="1.3"/>
+          </svg>
+        </button>
 
-        <!-- UI Overlay -->
-        <div id="ui-overlay">
-            <!-- Header -->
-            <div id="header">
-                <h1>DDoS Attack Visualization</h1>
-                <div id="status-indicator">
-                    <span class="status-dot live"></span>
-                    <span>LIVE</span>
-                </div>
-                <div id="toolbar">
-                    <button id="view-toggle" title="Toggle 2D/3D View">🗺️</button>
-                    <button id="theme-toggle" title="Toggle Dark/Light Theme">🌓</button>
-                    <button id="fullscreen-btn" title="Toggle Fullscreen">⛶</button>
-                    <button id="screenshot-btn" title="Take Screenshot">📷</button>
-                    <button id="sound-toggle" title="Toggle Sound Effects">🔊</button>
-                    <div id="fps-counter" title="Frames Per Second">FPS: 60</div>
-                </div>
-            </div>
-
-            <!-- Statistics Panel -->
-            <div id="stats-panel" class="panel">
-                <h2>Real-Time Statistics</h2>
-                <div class="stat-group">
-                    <div class="stat">
-                        <span class="stat-label">Active Attacks</span>
-                        <span class="stat-value" id="active-attacks">0</span>
-                    </div>
-                    <div class="stat">
-                        <span class="stat-label">Total Bandwidth</span>
-                        <span class="stat-value" id="total-bandwidth">0 Gbps</span>
-                    </div>
-                    <div class="stat">
-                        <span class="stat-label">Unique Sources</span>
-                        <span class="stat-value" id="unique-sources">0</span>
-                    </div>
-                    <div class="stat">
-                        <span class="stat-label">Unique Targets</span>
-                        <span class="stat-value" id="unique-targets">0</span>
-                    </div>
-                </div>
-                <div class="stat-group" style="border-top: 1px solid #333; padding-top: 10px; margin-top: 10px;">
-                    <div class="stat" style="grid-column: 1 / -1;">
-                        <span class="stat-label" style="color: #4caf50;">Layer 7 Attacks</span>
-                        <span class="stat-value" id="layer7-attacks">0</span>
-                    </div>
-                    <div class="stat" style="grid-column: 1 / -1;">
-                        <span class="stat-label" style="color: #4caf50;">Total Requests/sec</span>
-                        <span class="stat-value" id="layer7-requests">0</span>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Controls Panel -->
-            <div id="controls-panel" class="panel">
-                <h2>Controls</h2>
-
-                <!-- Attack Type Filter -->
-                <div class="control-group">
-                    <label>Attack Types</label>
-                    <div class="checkbox-group">
-                        <label>
-                            <input type="checkbox" id="filter-volumetric" checked>
-                            <span class="attack-type volumetric">Volumetric</span>
-                        </label>
-                        <label>
-                            <input type="checkbox" id="filter-protocol" checked>
-                            <span class="attack-type protocol">Protocol</span>
-                        </label>
-                        <label>
-                            <input type="checkbox" id="filter-application" checked>
-                            <span class="attack-type application">Application</span>
-                        </label>
-                    </div>
-                </div>
-
-                <!-- Animation Speed -->
-                <div class="control-group">
-                    <label for="speed-slider">Animation Speed: <span id="speed-value">1.0x</span></label>
-                    <input type="range" id="speed-slider" min="0.1" max="3.0" step="0.1" value="1.0">
-                </div>
-
-                <!-- Attack Size Threshold -->
-                <div class="control-group">
-                    <label for="threshold-slider">Min Attack Size: <span id="threshold-value">0 Mbps</span></label>
-                    <input type="range" id="threshold-slider" min="0" max="1000" step="10" value="0">
-                </div>
-
-                <!-- View Options -->
-                <div class="control-group">
-                    <label>View Options</label>
-                    <div class="checkbox-group">
-                        <label>
-                            <input type="checkbox" id="show-heatmap">
-                            <span>Show Heatmap</span>
-                        </label>
-                        <label>
-                            <input type="checkbox" id="auto-rotate" checked>
-                            <span>Auto-Rotate Globe</span>
-                        </label>
-                        <label>
-                            <input type="checkbox" id="show-city-markers" checked>
-                            <span>Show City Markers</span>
-                        </label>
-                        <label>
-                            <input type="checkbox" id="show-labels" checked>
-                            <span>Show Labels</span>
-                        </label>
-                    </div>
-                </div>
-
-                <!-- Satellite Options -->
-                <div class="control-group">
-                    <label>Satellites</label>
-                    <div class="checkbox-group">
-                        <label>
-                            <input type="checkbox" id="show-satellites">
-                            <span>Show Satellites</span>
-                        </label>
-                        <label>
-                            <input type="checkbox" id="show-orbits">
-                            <span>Show Orbit Paths</span>
-                        </label>
-                    </div>
-                </div>
-
-                <!-- Playback Controls -->
-                <div class="control-group">
-                    <label>Playback</label>
-                    <div class="button-group">
-                        <button id="pause-btn">Pause</button>
-                        <button id="reset-btn">Reset View</button>
-                        <button id="export-btn">Export Data</button>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Attack Details Panel (Hidden by default) -->
-            <div id="details-panel" class="panel hidden">
-                <h2>Attack Details</h2>
-                <button id="close-details">×</button>
-                <button id="copy-details" title="Copy Attack Details">📋 Copy</button>
-                <div id="attack-details-content">
-                    <!-- Dynamically populated -->
-                </div>
-            </div>
-
-            <!-- Legend -->
-            <div id="legend" class="panel">
-                <h3>Attack Types</h3>
-                <div class="legend-item">
-                    <span class="legend-color volumetric"></span>
-                    <span>Volumetric (UDP/ICMP Flood)</span>
-                </div>
-                <div class="legend-item">
-                    <span class="legend-color protocol"></span>
-                    <span>Protocol (SYN Flood)</span>
-                </div>
-                <div class="legend-item">
-                    <span class="legend-color application"></span>
-                    <span>Application (HTTP/DNS)</span>
-                </div>
-            </div>
-
-            <!-- Live Attack Log -->
-            <div id="attack-log-panel" class="panel">
-                <h3>Live Attack Log</h3>
-                <div id="attack-log-content">
-                    <!-- Dynamically populated -->
-                </div>
-            </div>
+        <div class="brand-badge">
+          <span class="brand-mark" aria-hidden="true">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+              <circle cx="12" cy="12" r="9.5" stroke="currentColor" stroke-width="1.6"/>
+              <ellipse cx="12" cy="12" rx="4.5" ry="9.5" stroke="currentColor" stroke-width="1.3"/>
+              <line x1="2.5" y1="12" x2="21.5" y2="12" stroke="currentColor" stroke-width="1.3"/>
+              <circle cx="12" cy="12" r="2.2" fill="var(--accent-secondary)"/>
+            </svg>
+          </span>
+          <div class="brand-text">
+            <span class="brand-title">
+              <span class="brand-title-full">GIO GUARIN <span class="brand-sep">·</span> LIVE THREAT SIEM</span>
+              <span class="brand-title-short">THREAT SIEM</span>
+            </span>
+            <span class="brand-sub">ddos.gioguarin.com</span>
+          </div>
         </div>
 
-        <!-- Loading Screen -->
-        <div id="loading-screen">
-            <div class="loader"></div>
-            <p>Loading Globe...</p>
+        <div id="live-status-pill" class="status-pill status-connecting" title="SIEM telemetry connection state">
+          <span class="status-dot" aria-hidden="true"></span>
+          <span id="live-status-text">CONNECTING...</span>
+          <span id="live-status-short" class="status-text-short">SYNC</span>
         </div>
+      </div>
+
+      <!-- KPI Chips + 24h Sparkline -->
+      <div class="top-kpis" aria-label="24-hour SIEM KPIs">
+        <div class="kpi-chip">
+          <span class="kpi-label">UTC Clock</span>
+          <span class="kpi-val mono" id="utc-clock">--:--:-- UTC</span>
+        </div>
+        <div class="kpi-chip">
+          <span class="kpi-label">24H Attacks</span>
+          <span class="kpi-value mono" id="kpi-total">0</span>
+        </div>
+        <div class="kpi-chip">
+          <span class="kpi-label">Events / Min</span>
+          <span class="kpi-value mono" id="kpi-epm">0.0</span>
+        </div>
+        <div class="kpi-chip">
+          <span class="kpi-label">Unique IPs</span>
+          <span class="kpi-value mono" id="kpi-ips">0</span>
+        </div>
+        <div class="kpi-chip kpi-chip-vector">
+          <span class="kpi-label">Top Vector</span>
+          <span class="kpi-value" id="kpi-top-vector">—</span>
+        </div>
+        <div class="sparkline-box" title="24-hour SIEM attack volume">
+          <span class="kpi-label">24H Activity</span>
+          <svg id="activity-sparkline" viewBox="0 0 112 24" preserveAspectRatio="none" aria-label="24-hour activity sparkline">
+            <defs>
+              <linearGradient id="spark-grad" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="var(--accent-primary)" stop-opacity="0.45"/>
+                <stop offset="100%" stop-color="var(--accent-primary)" stop-opacity="0.0"/>
+              </linearGradient>
+            </defs>
+            <path id="spark-area" d="" fill="url(#spark-grad)"></path>
+            <path id="spark-line" d="" fill="none" stroke="var(--accent-primary)" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"></path>
+          </svg>
+        </div>
+      </div>
+
+      <!-- Right Controls -->
+      <div class="top-controls">
+        <button id="btn-hide-scanners" class="ctrl-btn" title="Hide known internet research scanners (Shodan, Censys, Shadowserver, etc.)">
+          <span class="btn-dot"></span>
+          <span>Hide Scanners</span>
+        </button>
+        <button id="btn-view-mode" class="ctrl-btn" title="Switch between 3D Globe and 2D Vector Wireframe Map (M)">
+          <span id="view-mode-label">3D</span>
+        </button>
+        <button id="btn-surface-mode" class="ctrl-btn" title="Switch 3D surface between 4K Satellite Night Lights and Vector Wireframe (W)">
+          <span id="surface-mode-label">Satellite</span>
+        </button>
+        <button id="btn-theme" class="ctrl-btn" title="Toggle Dark / Light theme (T)" aria-label="Toggle Dark or Light theme">
+          <span class="theme-icon-mobile theme-icon-moon" aria-hidden="true">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+            </svg>
+          </span>
+          <span class="theme-icon-mobile theme-icon-sun" aria-hidden="true">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="5"/>
+              <line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/>
+              <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/>
+              <line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/>
+              <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/>
+            </svg>
+          </span>
+          <span id="theme-label">Dark</span>
+        </button>
+        <button id="btn-sfx" class="ctrl-btn" title="Toggle subtle telemetry audio tick (muted by default)">
+          <span id="sfx-label">SFX: Off</span>
+        </button>
+        <button id="btn-compare-telemetry" class="ctrl-btn" title="Compare first-party honeypots vs. offensive.agency third-party telemetry (C)">
+          <span>Compare</span>
+        </button>
+        <button id="btn-how-it-works" class="ctrl-btn" title="How this live threat telemetry system works (?)" aria-label="How It Works">
+          <span class="how-icon-mobile" aria-hidden="true">?</span>
+          <span class="how-label-desktop">How It Works</span>
+        </button>
+        <a class="back-link" href="https://gioguarin.com" title="Return to gioguarin.com">← gioguarin.com</a>
+        <button id="toggle-right-rail" class="icon-btn" title="Toggle Live SIEM Feed (])" aria-label="Toggle Right SIEM Rail">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+            <rect x="1.5" y="2.5" width="13" height="11" rx="1.5" stroke="currentColor" stroke-width="1.3"/>
+            <line x1="10.5" y1="2.5" x2="10.5" y2="13.5" stroke="currentColor" stroke-width="1.3"/>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Left Intel Rail (280px, collapsible) / Mobile Stats Tab -->
+    <aside id="left-rail" class="side-rail" aria-label="Threat Intelligence Breakdown">
+      <div class="rail-scroll">
+        <!-- Mobile-Only Telemetry KPIs, Replay & Display Controls (hidden on desktop >900px) -->
+        <div class="mobile-only-stats-head">
+          <section class="rail-section mobile-kpi-section">
+            <div class="section-head">
+              <h2>Live Telemetry</h2>
+              <span class="section-meta mono" id="mobile-utc-clock">--:--:-- UTC</span>
+            </div>
+            <div class="mobile-status-line" id="mobile-status-summary">Connecting to live SIEM…</div>
+            <div class="mobile-kpi-grid">
+              <div class="mobile-kpi-card">
+                <span class="kpi-label">24H Attacks</span>
+                <span class="kpi-value mono" id="mobile-kpi-total">0</span>
+              </div>
+              <div class="mobile-kpi-card">
+                <span class="kpi-label">Events / Min</span>
+                <span class="kpi-value mono" id="mobile-kpi-epm">0.0</span>
+              </div>
+              <div class="mobile-kpi-card">
+                <span class="kpi-label">Unique IPs</span>
+                <span class="kpi-value mono" id="mobile-kpi-ips">0</span>
+              </div>
+              <div class="mobile-kpi-card">
+                <span class="kpi-label">Top Vector</span>
+                <span class="kpi-value" id="mobile-kpi-top-vector">—</span>
+              </div>
+            </div>
+            <div class="mobile-spark-row">
+              <span class="kpi-label">24H Activity</span>
+              <svg id="mobile-activity-sparkline" viewBox="0 0 112 24" preserveAspectRatio="none" aria-label="24-hour activity sparkline">
+                <defs>
+                  <linearGradient id="mobile-spark-grad" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stop-color="var(--accent-primary)" stop-opacity="0.45"/>
+                    <stop offset="100%" stop-color="var(--accent-primary)" stop-opacity="0.0"/>
+                  </linearGradient>
+                </defs>
+                <path id="mobile-spark-area" d="" fill="url(#mobile-spark-grad)"></path>
+                <path id="mobile-spark-line" d="" fill="none" stroke="var(--accent-primary)" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"></path>
+              </svg>
+            </div>
+          </section>
+
+          <section class="rail-section mobile-replay-section">
+            <div class="section-head">
+              <h2>Playback &amp; Replay</h2>
+              <span class="section-meta mono" id="mobile-replay-time-label">LIVE</span>
+            </div>
+            <div class="mobile-segmented" role="group" aria-label="Mobile Playback Mode">
+              <button type="button" class="seg-btn active" id="mobile-mode-live" data-mode="live">Live</button>
+              <button type="button" class="seg-btn" id="mobile-mode-replay-1h" data-mode="replay1h">Replay 1h</button>
+              <button type="button" class="seg-btn" id="mobile-mode-replay-24h" data-mode="replay24h">Replay 24h</button>
+            </div>
+            <div class="mobile-scrubber-row">
+              <button type="button" id="mobile-btn-replay-play" class="mini-ctrl" title="Play / Pause replay" disabled>▶</button>
+              <button type="button" id="mobile-btn-replay-speed" class="mini-ctrl mono" title="Cycle replay speed">5x</button>
+              <input type="range" id="mobile-replay-scrubber" min="0" max="1000" value="1000" step="1" aria-label="Replay timeline scrubber">
+            </div>
+          </section>
+
+          <section class="rail-section mobile-controls-section">
+            <div class="section-head">
+              <h2>Display &amp; Audio</h2>
+              <span class="section-meta">CONTROLS</span>
+            </div>
+            <div class="mobile-ctrl-grid">
+              <button type="button" id="mobile-btn-surface-mode" class="mobile-ctrl-btn">
+                <span class="mobile-ctrl-k">3D Surface</span>
+                <span class="mobile-ctrl-v" id="mobile-surface-label">Satellite</span>
+              </button>
+              <button type="button" id="mobile-btn-sfx" class="mobile-ctrl-btn">
+                <span class="mobile-ctrl-k">Telemetry Audio</span>
+                <span class="mobile-ctrl-v" id="mobile-sfx-label">SFX: Off</span>
+              </button>
+              <button type="button" id="mobile-btn-hide-scanners" class="mobile-ctrl-btn">
+                <span class="mobile-ctrl-k">Research Scanners</span>
+                <span class="mobile-ctrl-v" id="mobile-scanners-label">Showing</span>
+              </button>
+              <button type="button" id="mobile-btn-compare" class="mobile-ctrl-btn">
+                <span class="mobile-ctrl-k">Honeypot vs. 3P</span>
+                <span class="mobile-ctrl-v">Compare Data</span>
+              </button>
+              <a class="mobile-ctrl-btn mobile-ctrl-link" href="https://gioguarin.com">
+                <span class="mobile-ctrl-k">Portfolio</span>
+                <span class="mobile-ctrl-v">← gioguarin.com</span>
+              </a>
+            </div>
+          </section>
+        </div>
+
+        <!-- Vector Filters -->
+        <section class="rail-section">
+          <div class="section-head">
+            <h2>Attack Vectors</h2>
+            <span class="section-meta" id="vector-window-tag">24H FILTER</span>
+          </div>
+          <div id="vector-filter-list" class="vector-pills" role="group" aria-label="Filter by attack vector">
+            <button class="vector-pill active" data-vector="all">
+              <span class="vp-left"><span class="v-dot v-all"></span><span>All Vectors</span></span>
+              <span class="vp-count mono" data-count-for="all">0</span>
+            </button>
+            <button class="vector-pill" data-vector="ssh">
+              <span class="vp-left"><span class="v-dot v-ssh"></span><span>SSH Brute Force</span></span>
+              <span class="vp-count mono" data-count-for="ssh">0</span>
+            </button>
+            <button class="vector-pill" data-vector="l7">
+              <span class="vp-left"><span class="v-dot v-l7"></span><span>L7 Web Exploit</span></span>
+              <span class="vp-count mono" data-count-for="l7">0</span>
+            </button>
+            <button class="vector-pill" data-vector="udp">
+              <span class="vp-left"><span class="v-dot v-udp"></span><span>UDP Amp</span></span>
+              <span class="vp-count mono" data-count-for="udp">0</span>
+            </button>
+            <button class="vector-pill" data-vector="remote">
+              <span class="vp-left"><span class="v-dot v-remote"></span><span>Remote Service</span></span>
+              <span class="vp-count mono" data-count-for="remote">0</span>
+            </button>
+            <button class="vector-pill" data-vector="scan">
+              <span class="vp-left"><span class="v-dot v-scan"></span><span>Port Scan</span></span>
+              <span class="vp-count mono" data-count-for="scan">0</span>
+            </button>
+          </div>
+        </section>
+
+        <!-- Top Source Countries -->
+        <section class="rail-section">
+          <div class="section-head">
+            <h2>Top Source Countries</h2>
+            <span class="section-meta">GEOIP</span>
+          </div>
+          <div id="top-countries-list" class="meter-list">
+            <div class="empty-inline">Awaiting SIEM telemetry…</div>
+          </div>
+        </section>
+
+        <!-- Top Source ASNs / Orgs -->
+        <section class="rail-section">
+          <div class="section-head">
+            <h2>Top Source ASNs</h2>
+            <span class="section-meta">NETWORKS</span>
+          </div>
+          <div id="top-asns-list" class="meter-list">
+            <div class="empty-inline">Awaiting SIEM telemetry…</div>
+          </div>
+        </section>
+
+        <!-- Top Targeted Ports & MITRE ATT&CK -->
+        <section class="rail-section">
+          <div class="section-head">
+            <h2>Targeted Ports</h2>
+            <span class="section-meta">L4 DST</span>
+          </div>
+          <div id="top-ports-list" class="chip-grid">
+            <div class="empty-inline">No port data</div>
+          </div>
+        </section>
+
+        <section class="rail-section">
+          <div class="section-head">
+            <h2>MITRE ATT&amp;CK</h2>
+            <span class="section-meta">TECHNIQUES</span>
+          </div>
+          <div id="top-mitre-list" class="mitre-list">
+            <div class="empty-inline">No technique mappings</div>
+          </div>
+        </section>
+      </div>
+    </aside>
+
+    <!-- Center 3D Globe / 2D Map Stage (1fr) -->
+    <main id="stage" aria-label="Interactive Threat Globe">
+      <canvas id="globe-canvas"></canvas>
+      <canvas id="map2d-canvas" class="hidden"></canvas>
+
+      <!-- Minimal Floating Stage HUD Controls -->
+      <div class="stage-controls" aria-label="Globe camera controls">
+        <button id="btn-autorotate" class="stage-btn active" title="Toggle globe auto-rotation (R)">Auto-Spin</button>
+        <button id="btn-axis-lock" class="stage-btn" title="Lock vertical elevation to equator (horizontal spin only)">Lock Horizon</button>
+        <button id="btn-reset-view" class="stage-btn" title="Reset camera view">Reset</button>
+        <button id="btn-zoom-in" class="stage-btn stage-btn-sq" title="Zoom in" aria-label="Zoom in">+</button>
+        <button id="btn-zoom-out" class="stage-btn stage-btn-sq" title="Zoom out" aria-label="Zoom out">−</button>
+      </div>
+
+      <!-- Subtle Stage Readout (Active Arcs / Mode) -->
+      <div class="stage-badge" id="stage-badge">
+        <span class="mono" id="stage-arc-count">0 active arcs</span>
+      </div>
+
+      <!-- Mobile-Only Active Sensor Filter Chip on Stage (when filtered in Map Only view) -->
+      <div id="stage-sensor-chip" class="stage-sensor-chip hidden" aria-live="polite">
+        <span class="stage-chip-dot" aria-hidden="true"></span>
+        <span id="stage-sensor-chip-name">Filtered Sensor</span>
+        <button type="button" id="btn-stage-clear-sensor" class="stage-chip-clear" aria-label="Clear sensor filter">✕</button>
+      </div>
+
+      <!-- Interactive Hover Tooltip -->
+      <div id="globe-tooltip" class="globe-tooltip hidden" role="tooltip"></div>
+
+      <!-- Initial Loader (fades out once Earth texture & Natural Earth vectors build) -->
+      <div id="stage-loader" class="stage-loader">
+        <div class="loader-ring"></div>
+        <span>Rendering Natural Earth Telemetry Surface…</span>
+      </div>
+    </main>
+
+    <!-- Right Live SIEM Feed & Event Inspector (320px, collapsible) -->
+    <aside id="right-rail" class="side-rail" aria-label="Live SIEM Event Stream">
+      <div class="feed-header">
+        <div class="feed-title-row">
+          <h2>Live SIEM Feed</h2>
+          <span class="feed-count mono" id="feed-count">0 events</span>
+        </div>
+        <div class="feed-sub-row">
+          <span id="feed-filter-summary" class="feed-filter-note">Showing all vectors</span>
+          <button id="btn-clear-selection" class="link-btn hidden">Clear Focus</button>
+        </div>
+      </div>
+
+      <div id="siem-feed-list" class="feed-list" role="log" aria-live="polite">
+        <div class="feed-empty" id="feed-empty-state">
+          <div class="feed-empty-title">Connecting to SIEM Stream</div>
+          <p>Loading 24h threat events from <code>/api/replay</code> and opening live WebSocket telemetry…</p>
+        </div>
+      </div>
+
+      <!-- Event Inspector Card (Docked at bottom of Right Rail when a row or arc is selected) -->
+      <section id="event-inspector" class="inspector-card hidden" aria-label="Selected SIEM Event Inspector">
+        <div class="inspector-head">
+          <div class="inspector-title">
+            <span id="insp-vector-badge" class="vector-badge">VECTOR</span>
+            <span id="insp-time" class="mono insp-time">00:00:00</span>
+          </div>
+          <div class="inspector-actions">
+            <button id="btn-copy-event" class="mini-btn" title="Copy event JSON">Copy</button>
+            <button id="btn-close-inspector" class="mini-btn" title="Close inspector (Esc)" aria-label="Close inspector">×</button>
+          </div>
+        </div>
+        <div class="inspector-body">
+          <div class="insp-grid">
+            <div class="insp-field">
+              <span class="insp-label">Source IP</span>
+              <span class="insp-val mono" id="insp-src-ip">—</span>
+            </div>
+            <div class="insp-field">
+              <span class="insp-label">Origin</span>
+              <span class="insp-val" id="insp-origin">—</span>
+            </div>
+            <div class="insp-field insp-span2">
+              <span class="insp-label">ASN / Organization</span>
+              <span class="insp-val" id="insp-asn">—</span>
+            </div>
+            <div class="insp-field">
+              <span class="insp-label">Target Sensor</span>
+              <span class="insp-val" id="insp-sensor">—</span>
+            </div>
+            <div class="insp-field">
+              <span class="insp-label">Proto / Port</span>
+              <span class="insp-val mono" id="insp-proto-port">—</span>
+            </div>
+            <div class="insp-field insp-span2">
+              <span class="insp-label">MITRE ATT&amp;CK</span>
+              <span class="insp-val" id="insp-mitre">—</span>
+            </div>
+            <div class="insp-field">
+              <span class="insp-label">Volume</span>
+              <span class="insp-val mono" id="insp-volume">—</span>
+            </div>
+            <div class="insp-field">
+              <span class="insp-label">Classification</span>
+              <span class="insp-val" id="insp-scanner">—</span>
+            </div>
+          </div>
+          <div class="insp-payload-wrap" id="insp-payload-wrap">
+            <span class="insp-label">Payload / URI Sample (Sanitized)</span>
+            <pre class="insp-payload mono" id="insp-payload">—</pre>
+          </div>
+        </div>
+      </section>
+    </aside>
+
+    <!-- Bottom Bar (44px): Sensor Health + Replay Scrubber + Vector Legend -->
+    <footer id="bottom-bar" role="contentinfo">
+      <div class="bottom-sensors" id="sensor-health-list" aria-label="Active Honeypot Sensors">
+        <span class="sensor-pill sensor-standby">
+          <span class="sensor-dot"></span>
+          <span>Sensors: Discovering…</span>
+        </span>
+      </div>
+
+      <div class="replay-bar" aria-label="SIEM Replay Controls">
+        <div class="segmented" role="group" aria-label="Playback Mode">
+          <button class="seg-btn active" id="mode-live" data-mode="live">Live Stream</button>
+          <button class="seg-btn" id="mode-replay-1h" data-mode="replay1h">Replay 1h</button>
+          <button class="seg-btn" id="mode-replay-24h" data-mode="replay24h">Replay 24h</button>
+        </div>
+
+        <button id="btn-replay-play" class="mini-ctrl" title="Play / Pause replay (Space)" disabled>▶</button>
+        <button id="btn-replay-speed" class="mini-ctrl mono" title="Cycle replay speed">5x</button>
+
+        <div class="scrubber-wrap">
+          <input type="range" id="replay-scrubber" min="0" max="1000" value="1000" step="1" aria-label="Replay timeline scrubber">
+          <span id="replay-time-label" class="mono replay-time">LIVE</span>
+        </div>
+      </div>
+
+      <div class="bottom-legend" aria-label="Attack vector legend">
+        <span class="leg-item"><i class="v-dot v-ssh"></i>SSH</span>
+        <span class="leg-item"><i class="v-dot v-l7"></i>L7</span>
+        <span class="leg-item"><i class="v-dot v-udp"></i>UDP</span>
+        <span class="leg-item"><i class="v-dot v-remote"></i>Remote</span>
+        <span class="leg-item"><i class="v-dot v-scan"></i>Scan</span>
+      </div>
+    </footer>
+
+    <!-- Mobile Sheet Grabber Bar (visible only on <=900px when a sheet tab is open) -->
+    <div id="mobile-sheet-bar" class="mobile-sheet-bar" aria-label="Sheet resize controls">
+      <div class="mobile-sheet-drag-zone" id="mobile-sheet-drag-zone">
+        <span class="mobile-sheet-pill" aria-hidden="true"></span>
+      </div>
+      <div class="mobile-sheet-bar-row">
+        <span id="mobile-sheet-title" class="mobile-sheet-title">Live SIEM Feed</span>
+        <div class="mobile-sheet-actions">
+          <button type="button" id="mobile-sheet-expand" class="mobile-sheet-action-btn" title="Expand or shrink drawer" aria-label="Toggle tall drawer">▲</button>
+          <button type="button" id="mobile-sheet-close" class="mobile-sheet-action-btn" title="Collapse to Map Only" aria-label="Collapse to Map Only">Map Only</button>
+        </div>
+      </div>
     </div>
 
-    <!-- Three.js Library -->
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <!-- Mobile Sensors Panel (visible only on <=900px when Sensors tab is active) -->
+    <aside id="mobile-sensors-panel" class="mobile-sensors-panel" aria-label="Public Honeypot Sensors">
+      <div class="mobile-sensors-head">
+        <div class="mobile-sensors-head-left">
+          <h2>Honeypot Sensors</h2>
+          <span class="feed-count mono" id="mobile-sensors-count">0 nodes</span>
+        </div>
+        <button type="button" id="mobile-sensors-clear-filter" class="link-btn hidden">Clear Filter</button>
+      </div>
+      <div class="mobile-sensors-hint">Tap a node to focus &amp; filter the feed · Toggle ON/OFF to mute stream</div>
+      <div id="mobile-sensors-list" class="mobile-sensors-list"></div>
+    </aside>
 
-    <!-- Application Scripts -->
-    <script src="data.js"></script>
-    <script src="globe.js"></script>
-    <script src="map2d.js"></script>
-    <script src="satellites.js"></script>
-    <script src="attacks.js"></script>
-    <script src="controls.js"></script>
-    <script src="features.js"></script>
-    <script src="main.js"></script>
+    <!-- Mobile Bottom Tab Dock (visible only on <=900px) -->
+    <nav id="mobile-dock" class="mobile-dock" aria-label="Mobile Navigation">
+      <button type="button" class="mobile-tab-btn" data-mobile-tab="feed" aria-label="Live SIEM Feed">
+        <span class="mobile-tab-icon-wrap">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/>
+            <line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/>
+          </svg>
+          <span id="mobile-tab-feed-dot" class="mobile-tab-dot hidden" aria-hidden="true"></span>
+        </span>
+        <span class="mobile-tab-label">Feed</span>
+      </button>
+
+      <button type="button" class="mobile-tab-btn" data-mobile-tab="sensors" aria-label="Honeypot Sensors">
+        <span class="mobile-tab-icon-wrap">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="2"/>
+            <path d="M16.24 7.76a6 6 0 0 1 0 8.49m-8.48-.01a6 6 0 0 1 0-8.49m11.31-2.82a10 10 0 0 1 0 14.14m-14.14 0a10 10 0 0 1 0-14.14"/>
+          </svg>
+          <span id="mobile-tab-sensors-badge" class="mobile-tab-badge mono">0</span>
+        </span>
+        <span class="mobile-tab-label">Sensors</span>
+      </button>
+
+      <button type="button" class="mobile-tab-btn" data-mobile-tab="stats" aria-label="Stats and Controls">
+        <span class="mobile-tab-icon-wrap">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/>
+          </svg>
+        </span>
+        <span class="mobile-tab-label">Stats</span>
+      </button>
+
+      <button type="button" class="mobile-tab-btn" data-mobile-tab="map" aria-label="Map Only full screen">
+        <span class="mobile-tab-icon-wrap">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="9"/>
+            <ellipse cx="12" cy="12" rx="4" ry="9"/>
+            <line x1="3" y1="12" x2="21" y2="12"/>
+          </svg>
+        </span>
+        <span class="mobile-tab-label">Map Only</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- How It Works / Live Telemetry Architecture Modal -->
+  <div id="arch-modal" class="arch-modal hidden" role="dialog" aria-modal="true" aria-labelledby="arch-modal-title">
+    <div class="arch-backdrop" id="arch-backdrop"></div>
+    <div class="arch-dialog">
+      <div class="arch-head">
+        <div>
+          <span class="arch-kicker mono">LIVE TELEMETRY · ZERO SIMULATED DATA</span>
+          <h2 id="arch-modal-title">How ddos.gioguarin.com Works</h2>
+        </div>
+        <button id="arch-close" class="icon-btn" aria-label="Close How It Works">✕</button>
+      </div>
+
+      <div class="arch-body">
+        <p class="arch-lead">
+          Every arc on this map represents <strong>real, live unauthorized internet traffic</strong> hitting dedicated Linode cloud sensors in real time — enriched with GeoIP, ASN, MITRE ATT&amp;CK tactics, and known-scanner classification, then streamed over WebSockets.
+        </p>
+
+        <div class="arch-flow" aria-label="Data pipeline flow">
+          <div class="arch-step">
+            <span class="arch-num mono">01</span>
+            <strong>Passive Linode Sensors</strong>
+            <span>Honeypot traps, SSH auth &amp; UFW firewall telemetry</span>
+          </div>
+          <span class="arch-arrow" aria-hidden="true">→</span>
+          <div class="arch-step">
+            <span class="arch-num mono">02</span>
+            <strong>SIEM Core &amp; Enrichment</strong>
+            <span>Bearer-auth ingest, SQLite WAL, GeoIP/ASN &amp; MITRE tagging</span>
+          </div>
+          <span class="arch-arrow" aria-hidden="true">→</span>
+          <div class="arch-step">
+            <span class="arch-num mono">03</span>
+            <strong>10 Hz WSS &amp; Replay API</strong>
+            <span>Batched WebSocket stream + 24h historical scrubber</span>
+          </div>
+          <span class="arch-arrow" aria-hidden="true">→</span>
+          <div class="arch-step">
+            <span class="arch-num mono">04</span>
+            <strong>WebGL Globe &amp; 2D Map</strong>
+            <span>Local Three.js + Natural Earth 110m vector rendering</span>
+          </div>
+        </div>
+
+        <div class="arch-grid">
+          <div class="arch-card">
+            <h3>Active Cloud Sensors</h3>
+            <ul>
+              <li><strong>Atlanta Passive Honeypot (<code>us-southeast</code>):</strong> Lightweight Python daemon listening on HTTP (<code>80, 8080</code>), Telnet (<code>23</code>), Alt-SSH (<code>2222</code>), SMB (<code>445</code>), RDP (<code>3389</code>), Redis (<code>6379</code>), MySQL (<code>3306</code>), plus strictly non-reflective UDP traps (<code>123</code> NTP, <code>1900</code> SSDP, <code>389</code> CLDAP, <code>161</code> SNMP, <code>11211</code> Memcached, <code>5353</code> mDNS).</li>
+              <li><strong>Edge Firewall Sensor (<code>us-southeast</code>):</strong> Tails live failed <code>sshd</code> brute-force probes and <code>UFW</code> kernel firewall blocks without exposing extra ports.</li>
+            </ul>
+          </div>
+
+          <div class="arch-card">
+            <h3>SIEM &amp; Enrichment Stack</h3>
+            <ul>
+              <li><strong>Collector (<code>threat-siem</code>):</strong> Dockerized Node.js 22 service behind Caddy v2 with automatic HTTPS and <code>WSS</code> proxying.</li>
+              <li><strong>Storage &amp; Lookups:</strong> SQLite in WAL mode (30-day event retention) + 14-day local IP GeoIP/ASN cache with 2-second burst deduplication.</li>
+              <li><strong>Classification:</strong> Maps events to MITRE ATT&amp;CK (<code>T1110.001</code>, <code>T1190</code>, <code>T1498.002</code>, <code>T1046</code>, <code>T1021</code>) and flags known research scanners (Shodan, Censys, Shadowserver, ONYPHE, etc.) for one-click filtering.</li>
+            </ul>
+          </div>
+
+          <div class="arch-card">
+            <h3>Safety &amp; Privacy Guardrails</h3>
+            <ul>
+              <li><strong>Zero Reflection Risk:</strong> All UDP amplification traps are strictly passive receive-only listeners — zero outbound response packets are ever sent.</li>
+              <li><strong>Destination Masking:</strong> Public API and WebSocket frames mask exact sensor IPs and publish regional coordinates only.</li>
+            </ul>
+          </div>
+
+          <div class="arch-card">
+            <h3>Visualization Engine</h3>
+            <ul>
+              <li><strong>Zero External CDNs:</strong> Three.js, TopoJSON Client, and Natural Earth <code>countries-110m.json</code> are bundled locally.</li>
+              <li><strong>Real-Time Solar Cycle &amp; Infinite 2D:</strong> Live astronomical day/night terminator synced to UTC, tangent-aligned surface ripples, 120-slot arc pool, and infinite horizontal pan + cursor zoom in 2D mode.</li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="arch-card">
+          <h3>Third-Party Telemetry &amp; Planned Comparison Tab</h3>
+          <ul>
+            <li><strong>First-Party + Third-Party Context:</strong> Alongside live first-party honeypot captures running across my dedicated cloud sensors, this platform is expanding to ingest third-party open-internet telemetry for a dedicated <strong>Honeypot vs. Third-Party Comparison</strong> tab.</li>
+            <li><strong>Attribution &amp; License:</strong> Open-internet autonomous offensive AI telemetry is credited to <a href="https://www.offensive.agency/about" target="_blank" rel="noopener noreferrer" style="color: var(--accent-primary);">offensive.agency</a> (data gathered in cooperation with ONYPHE, licensed under <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer" style="color: var(--accent-primary);">CC BY 4.0</a>), complementing existing scanner classification (Shodan, Censys, Shadowserver, ONYPHE).</li>
+          </ul>
+        </div>
+
+        <div class="arch-card arch-ping-box">
+          <h3>Try It Live · Send a Hello Header to Any Global Honeypot</h3>
+          <p class="arch-lead" style="margin-bottom:8px;">
+            Want to watch your own live arc cross the globe? Send a harmless single HTTP request with the <code>X-Hello-Gio</code> header to any of our 5 dedicated global sensors — it's protected by a <strong>48-character limit</strong>, <strong>profanity/link censor guard</strong>, and <strong>15s per-IP cooldown</strong>:
+          </p>
+          <pre class="arch-cmd mono">curl -H "X-Hello-Gio: Hey Gio, I'm Alex from Austin!" http://eu.honeypot.gioguarin.com</pre>
+          <div class="arch-targets mono">
+            <span><strong>Frankfurt:</strong> eu.honeypot.gioguarin.com</span>
+            <span><strong>Singapore:</strong> sg.honeypot.gioguarin.com</span>
+            <span><strong>Tokyo:</strong> jp.honeypot.gioguarin.com</span>
+            <span><strong>São Paulo:</strong> br.honeypot.gioguarin.com</span>
+            <span><strong>Miami:</strong> mia.honeypot.gioguarin.com</span>
+          </div>
+          <p class="arch-note">Authorized scope: single harmless HTTP/banner test probes only — no volumetric flooding or DoS testing.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Honeypots vs. Third-Party Comparison Modal -->
+  <div id="compare-modal" class="arch-modal hidden" role="dialog" aria-modal="true" aria-labelledby="compare-modal-title">
+    <div class="arch-backdrop" id="compare-backdrop"></div>
+    <div class="arch-dialog compare-dialog">
+      <div class="arch-head">
+        <div>
+          <span class="arch-kicker mono">HONEYPOTS VS. THIRD-PARTY TELEMETRY · LIVE CORRELATION</span>
+          <h2 id="compare-modal-title">Honeypot vs. offensive.agency Comparison</h2>
+        </div>
+        <div class="compare-head-actions">
+          <button id="compare-refresh" class="ctrl-btn" type="button" title="Refresh third-party correlation snapshot">Refresh</button>
+          <button id="compare-close" class="icon-btn" type="button" aria-label="Close Comparison">✕</button>
+        </div>
+      </div>
+
+      <div class="arch-body">
+        <p class="arch-lead" id="compare-lead">
+          Comparing real-time probes recorded by your dedicated <strong>Linode passive honeypots</strong> against third-party open-internet telemetry of exposed autonomous offensive AI hosts from <a href="https://www.offensive.agency/about" target="_blank" rel="noopener noreferrer" style="color: var(--accent-primary);">offensive.agency</a> (in cooperation with ONYPHE, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer" style="color: var(--accent-primary);">CC BY 4.0</a>).
+        </p>
+
+        <div id="compare-status-note" class="compare-status-note hidden"></div>
+
+        <div id="compare-kpis" class="compare-kpi-grid">
+          <div class="arch-card compare-kpi-card">
+            <span class="kpi-label">My Passive Honeypots (24H)</span>
+            <div class="compare-kpi-val mono" id="cmp-hp-events">--</div>
+            <div class="compare-kpi-sub mono" id="cmp-hp-sub">Loading honeypot window...</div>
+          </div>
+          <div class="arch-card compare-kpi-card">
+            <span class="kpi-label">offensive.agency Global Hosts (7D)</span>
+            <div class="compare-kpi-val mono" id="cmp-oa-hosts">--</div>
+            <div class="compare-kpi-sub mono" id="cmp-oa-sub">Loading third-party feed...</div>
+          </div>
+          <div class="arch-card compare-kpi-card">
+            <span class="kpi-label">Cross-Source Overlap</span>
+            <div class="compare-kpi-val mono" id="cmp-overlap-ips">--</div>
+            <div class="compare-kpi-sub mono" id="cmp-overlap-sub">Checking shared IPs, ASNs &amp; countries...</div>
+          </div>
+        </div>
+
+        <div class="arch-grid">
+          <div class="arch-card">
+            <h3>My Honeypot Attack Vectors (24H)</h3>
+            <div id="cmp-hp-vectors" class="compare-bars">
+              <div class="empty-inline">Loading vectors...</div>
+            </div>
+          </div>
+
+          <div class="arch-card">
+            <h3>Top Offensive AI Frameworks (offensive.agency)</h3>
+            <div id="cmp-oa-tools" class="compare-bars">
+              <div class="empty-inline">Loading frameworks...</div>
+            </div>
+          </div>
+
+          <div class="arch-card">
+            <h3>Country Share: Honeypots vs. offensive.agency</h3>
+            <div id="cmp-shared-countries" class="compare-list">
+              <div class="empty-inline">Correlating countries...</div>
+            </div>
+          </div>
+
+          <div class="arch-card">
+            <h3>Shared ASNs / Networks</h3>
+            <div id="cmp-shared-asns" class="compare-list">
+              <div class="empty-inline">Correlating ASNs...</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="arch-card">
+          <h3>Exact IP Overlap &amp; Latest Third-Party Confirmed Hosts</h3>
+          <div id="cmp-ip-overlap" class="compare-table-wrap">
+            <div class="empty-inline">Checking IP overlap...</div>
+          </div>
+        </div>
+
+        <p class="arch-note">
+          Attribution: Third-party offensive AI host telemetry by <a href="https://www.offensive.agency/about" target="_blank" rel="noopener noreferrer" style="color: var(--accent-primary);">offensive.agency</a> in cooperation with ONYPHE (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer" style="color: var(--accent-primary);">CC BY 4.0</a>). First-party metrics reflect your live <code>threat-siem</code> collector.
+        </p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Local Bundled Libraries (Zero External CDN Dependencies) -->
+  <script src="vendor/three.min.js"></script>
+  <script src="vendor/topojson-client.min.js"></script>
+
+  <!-- v2 Real-Data SOCC Threat Intelligence Modules -->
+  <script src="js/earth-renderer.js"></script>
+  <script src="js/siem-client.js"></script>
+  <script src="js/app.js"></script>
+  <script src="js/animated-favicon.js?v=globe2"></script>
 </body>
 </html>

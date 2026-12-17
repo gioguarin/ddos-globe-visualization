@@ -53,13 +53,13 @@ class FeatureManager {
 
             const btn = document.getElementById('view-toggle');
             if (this.app.map2d.isEnabled()) {
-                btn.textContent = '🌍'; // Globe icon when in 2D mode
+                btn.textContent = '3D';
                 btn.classList.add('active');
-                this.showNotification('🗺️ 2D Map View');
+                this.showNotification('2D Map View');
             } else {
-                btn.textContent = '🗺️'; // Map icon when in 3D mode
+                btn.textContent = '2D';
                 btn.classList.remove('active');
-                this.showNotification('🌍 3D Globe View');
+                this.showNotification('3D Globe View');
             }
         }
     }
@@ -84,7 +84,7 @@ class FeatureManager {
 
         if (theme === 'light') {
             document.body.classList.add('light-theme');
-            document.getElementById('theme-toggle').textContent = '☀️';
+            document.getElementById('theme-toggle').textContent = 'Dark';
 
             // Update scene background for light theme
             if (this.app.globe) {
@@ -92,7 +92,7 @@ class FeatureManager {
             }
         } else {
             document.body.classList.remove('light-theme');
-            document.getElementById('theme-toggle').textContent = '🌓';
+            document.getElementById('theme-toggle').textContent = 'Light';
 
             // Restore dark background
             if (this.app.globe) {
@@ -202,7 +202,7 @@ class FeatureManager {
 
     updateSoundButton() {
         const btn = document.getElementById('sound-toggle');
-        btn.textContent = this.soundEnabled ? '🔊' : '🔇';
+        btn.textContent = this.soundEnabled ? 'SFX' : 'Mute';
         btn.classList.toggle('active', this.soundEnabled);
     }
 
