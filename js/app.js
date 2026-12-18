@@ -940,9 +940,13 @@
       }
 
       this._scheduleFeedRender();
-      if (window.innerWidth <= 900 && this.state.mobileTab === 'map') {
+      if (this._isMobileLayout() && this.state.mobileTab === 'map') {
         this._setMobileTab('feed');
       }
+    }
+
+    _isMobileLayout() {
+      return window.innerWidth <= 900 || (window.innerWidth <= 1024 && window.innerHeight <= 560);
     }
 
     _setMobileTab(tab) {
@@ -1055,6 +1059,10 @@
       if (this.renderer) {
         this.renderer.setTheme(this.state.theme);
       }
+      const themeHex = this.state.theme === 'dark' ? '#06101f' : '#faf8f5';
+      document.querySelectorAll('meta[name="theme-color"]').forEach((tag) => {
+        tag.setAttribute('content', themeHex);
+      });
       this._writeSharedThemeCookie(this.state.theme);
       if (persist) {
         try { localStorage.setItem('ddos-socc-theme', this.state.theme); } catch (_) {}
@@ -1251,9 +1259,9 @@
         }
       });
 
-      // Rail Collapse (Desktop >900px) & Mobile Dock / Sheet Gestures (<=900px)
+      // Rail Collapse (Desktop >900px) & Mobile Dock / Sheet Gestures (<=900px or phone landscape)
       this.dom.toggleLeftRail.addEventListener('click', () => {
-        if (window.innerWidth <= 900) {
+        if (this._isMobileLayout()) {
           this._setMobileTab(this.state.mobileTab === 'stats' ? 'map' : 'stats');
         } else {
           this.dom.shell.classList.toggle('left-collapsed');
@@ -1261,7 +1269,7 @@
       });
 
       this.dom.toggleRightRail.addEventListener('click', () => {
-        if (window.innerWidth <= 900) {
+        if (this._isMobileLayout()) {
           this._setMobileTab(this.state.mobileTab === 'feed' ? 'map' : 'feed');
         } else {
           this.dom.shell.classList.toggle('right-collapsed');
