@@ -1,0 +1,62 @@
+name: Deploy DDoS Globe Visualization
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-ddos-globe
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Validate JavaScript syntax
+        run: |
+          for f in *.js js/*.js; do
+            node --check "$f"
+          done
+
+      - name: Configure SSH key
+        shell: bash
+        run: |
+          umask 077
+          printf '%s\n' "${{ secrets.VPS_SSH_KEY }}" > "${RUNNER_TEMP}/deploy_key"
+          printf '%s\n' "${{ secrets.VPS_KNOWN_HOSTS }}" > "${RUNNER_TEMP}/known_hosts"
+          chmod 600 "${RUNNER_TEMP}/deploy_key" "${RUNNER_TEMP}/known_hosts"
+
+      - name: Sync static assets to VPS
+        shell: bash
+        run: |
+          tar -czf - \
+            --exclude=.git \
+            --exclude=.github \
+            --exclude=node_modules \
+            --exclude='*.md' \
+            --exclude='package*.json' \
+            --exclude=.gitignore \
+            --exclude=.DS_Store \
+            --exclude='._*' \
+            . | \
+            ssh -i "${RUNNER_TEMP}/deploy_key" \
+              -o StrictHostKeyChecking=yes \
+              -o UserKnownHostsFile="${RUNNER_TEMP}/known_hosts" \
+              "${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}" \
+              "sync-static ddos-globe"
+
+      - name: Verify live DDoS Globe page
+        run: curl -fsS https://ddos.gioguarin.com/ | grep -q "56935162-167c-4966-859d-94c6db9babc4"
