@@ -114,7 +114,13 @@
         <button id="btn-sfx" class="ctrl-btn" title="Toggle subtle telemetry audio tick (muted by default)">
           <span id="sfx-label">SFX: Off</span>
         </button>
-        <button id="btn-compare-telemetry" class="ctrl-btn" title="Compare first-party honeypots vs. offensive.agency third-party telemetry (C)">
+        <button id="btn-compare-telemetry" class="ctrl-btn ctrl-btn-compare-featured" title="Open Honeypot vs. offensive.agency Comparison &amp; Overlap Chart (C)">
+          <span class="cmp-btn-dot" aria-hidden="true"></span>
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="3" y="10" width="4" height="10" rx="1"/>
+            <rect x="10" y="4" width="4" height="16" rx="1"/>
+            <rect x="17" y="7" width="4" height="13" rx="1"/>
+          </svg>
           <span>Compare</span>
         </button>
         <button id="btn-how-it-works" class="ctrl-btn" title="How this live threat telemetry system works (?)" aria-label="How It Works">
@@ -210,8 +216,8 @@
                 <span class="mobile-ctrl-k">Research Scanners</span>
                 <span class="mobile-ctrl-v" id="mobile-scanners-label">Showing</span>
               </button>
-              <button type="button" id="mobile-btn-compare" class="mobile-ctrl-btn">
-                <span class="mobile-ctrl-k">Honeypot vs. 3P</span>
+              <button type="button" id="mobile-btn-compare" class="mobile-ctrl-btn mobile-ctrl-compare-featured">
+                <span class="mobile-ctrl-k">HP vs. OA</span>
                 <span class="mobile-ctrl-v">Compare Data</span>
               </button>
               <a class="mobile-ctrl-btn mobile-ctrl-link" href="https://gioguarin.com">
@@ -624,38 +630,38 @@
     </div>
   </div>
 
-  <!-- Honeypots vs. Third-Party Comparison Modal -->
+  <!-- Honeypots vs. offensive.agency Comparison Modal -->
   <div id="compare-modal" class="arch-modal hidden" role="dialog" aria-modal="true" aria-labelledby="compare-modal-title">
     <div class="arch-backdrop" id="compare-backdrop"></div>
     <div class="arch-dialog compare-dialog">
       <div class="arch-head">
         <div>
-          <span class="arch-kicker mono">HONEYPOTS VS. THIRD-PARTY TELEMETRY · LIVE CORRELATION</span>
+          <span class="arch-kicker mono">HONEYPOTS VS. OFFENSIVE.AGENCY · LIVE CORRELATION</span>
           <h2 id="compare-modal-title">Honeypot vs. offensive.agency Comparison</h2>
         </div>
         <div class="compare-head-actions">
-          <button id="compare-refresh" class="ctrl-btn" type="button" title="Refresh third-party correlation snapshot">Refresh</button>
+          <button id="compare-refresh" class="ctrl-btn" type="button" title="Refresh offensive.agency correlation snapshot">Refresh</button>
           <button id="compare-close" class="icon-btn" type="button" aria-label="Close Comparison">✕</button>
         </div>
       </div>
 
       <div class="arch-body">
         <p class="arch-lead" id="compare-lead">
-          Comparing real-time probes recorded by your dedicated <strong>Linode passive honeypots</strong> against third-party open-internet telemetry of exposed autonomous offensive AI hosts from <a href="https://www.offensive.agency/about" target="_blank" rel="noopener noreferrer" style="color: var(--accent-primary);">offensive.agency</a> (in cooperation with ONYPHE, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer" style="color: var(--accent-primary);">CC BY 4.0</a>).
+          Comparing real-time inbound probes recorded across dedicated <strong>passive honeypots</strong> against open-internet scan telemetry of exposed autonomous offensive AI hosts from <a href="https://www.offensive.agency/about" target="_blank" rel="noopener noreferrer" style="color: var(--accent-primary);">offensive.agency</a> (in cooperation with ONYPHE, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer" style="color: var(--accent-primary);">CC BY 4.0</a>).
         </p>
 
         <div id="compare-status-note" class="compare-status-note hidden"></div>
 
         <div id="compare-kpis" class="compare-kpi-grid">
           <div class="arch-card compare-kpi-card">
-            <span class="kpi-label">My Passive Honeypots (24H)</span>
+            <span class="kpi-label">Passive Honeypots (24H)</span>
             <div class="compare-kpi-val mono" id="cmp-hp-events">--</div>
             <div class="compare-kpi-sub mono" id="cmp-hp-sub">Loading honeypot window...</div>
           </div>
           <div class="arch-card compare-kpi-card">
             <span class="kpi-label">offensive.agency Global Hosts (7D)</span>
             <div class="compare-kpi-val mono" id="cmp-oa-hosts">--</div>
-            <div class="compare-kpi-sub mono" id="cmp-oa-sub">Loading third-party feed...</div>
+            <div class="compare-kpi-sub mono" id="cmp-oa-sub">Loading offensive.agency feed...</div>
           </div>
           <div class="arch-card compare-kpi-card">
             <span class="kpi-label">Cross-Source Overlap</span>
@@ -664,9 +670,28 @@
           </div>
         </div>
 
+        <div id="cmp-overlap-chart-card" class="arch-card cmp-chart-card">
+          <div class="cmp-chart-head">
+            <div>
+              <h3>Dynamic Overlap Chart: HP (Honeypots) vs. OA (offensive.agency)</h3>
+              <div class="cmp-chart-legend">
+                <span class="cmp-legend-item"><span class="cmp-legend-dot is-hp"></span><span class="cmp-tag cmp-tag-hp mono">HP</span> Passive Honeypots</span>
+                <span class="cmp-legend-item"><span class="cmp-legend-dot is-oa"></span><span class="cmp-tag cmp-tag-oa mono">OA</span> offensive.agency (ONYPHE)</span>
+              </div>
+            </div>
+            <div class="cmp-chart-tabs" role="tablist" aria-label="Overlap Chart Dimension">
+              <button type="button" class="cmp-chart-tab active" data-cmp-chart-mode="countries" aria-pressed="true">Country Share (%)</button>
+              <button type="button" class="cmp-chart-tab" data-cmp-chart-mode="asns" aria-pressed="false">Shared ASN Share (%)</button>
+            </div>
+          </div>
+          <div id="cmp-overlap-chart" class="cmp-chart-wrap">
+            <div class="empty-inline">Rendering telemetry overlap chart...</div>
+          </div>
+        </div>
+
         <div class="arch-grid">
           <div class="arch-card">
-            <h3>My Honeypot Attack Vectors (24H)</h3>
+            <h3>Passive Honeypot Attack Vectors (24H)</h3>
             <div id="cmp-hp-vectors" class="compare-bars">
               <div class="empty-inline">Loading vectors...</div>
             </div>
@@ -680,7 +705,7 @@
           </div>
 
           <div class="arch-card">
-            <h3>Country Share: Honeypots vs. offensive.agency</h3>
+            <h3>Country Share: HP vs. OA</h3>
             <div id="cmp-shared-countries" class="compare-list">
               <div class="empty-inline">Correlating countries...</div>
             </div>
@@ -695,14 +720,37 @@
         </div>
 
         <div class="arch-card">
-          <h3>Exact IP Overlap &amp; Latest Third-Party Confirmed Hosts</h3>
+          <h3>Exact IP Overlap &amp; Latest offensive.agency Confirmed Hosts</h3>
           <div id="cmp-ip-overlap" class="compare-table-wrap">
             <div class="empty-inline">Checking IP overlap...</div>
           </div>
         </div>
 
+        <div id="cmp-methodology-card" class="arch-card">
+          <details class="cmp-method-details" open>
+            <summary class="cmp-method-summary">
+              <span>Collection Methodology &amp; Replication Tactics</span>
+              <span class="mono cmp-method-tag">INBOUND TRAPS VS. SCAN INVENTORY</span>
+            </summary>
+            <div class="cmp-method-grid">
+              <div class="cmp-method-col">
+                <h4>Passive Honeypots (First-Party)</h4>
+                <p>Receive-only sensors across 6 cloud regions log inbound probes (SSH brute force, L7 web exploits, UDP amplification, port scans, remote service probes) with GeoIP/ASN enrichment and 30-day rolling retention.</p>
+              </div>
+              <div class="cmp-method-col">
+                <h4>offensive.agency + ONYPHE</h4>
+                <p>No honeypots are exposed in their feed: they ingest ONYPHE Internet scan data (<code>ctiscan</code>, <code>ctiurl</code>, and Athar page/favicon/cert fingerprints) tracking public offensive AI consoles, and intentionally drop decoys answering on 150+ ports.</p>
+              </div>
+              <div class="cmp-method-col">
+                <h4>Overlap &amp; Replication Tactics</h4>
+                <p>Exact IP matches isolate exposed AI tooling actively hitting passive traps. To replicate or expand coverage, keep passive traps below the 150-port decoy threshold, log HTTP User-Agent/title probes, and correlate source IPs against <code>hosts.json</code>.</p>
+              </div>
+            </div>
+          </details>
+        </div>
+
         <p class="arch-note">
-          Attribution: Third-party offensive AI host telemetry by <a href="https://www.offensive.agency/about" target="_blank" rel="noopener noreferrer" style="color: var(--accent-primary);">offensive.agency</a> in cooperation with ONYPHE (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer" style="color: var(--accent-primary);">CC BY 4.0</a>). First-party metrics reflect your live <code>threat-siem</code> collector.
+          Attribution: Offensive AI host telemetry by <a href="https://www.offensive.agency/about" target="_blank" rel="noopener noreferrer" style="color: var(--accent-primary);">offensive.agency</a> in cooperation with ONYPHE (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer" style="color: var(--accent-primary);">CC BY 4.0</a>).
         </p>
       </div>
     </div>

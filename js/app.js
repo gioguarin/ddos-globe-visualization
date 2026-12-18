@@ -125,6 +125,8 @@
       this.renderer = null;
       this.siem = null;
       this.feedRenderQueued = false;
+      this._compareChartMode = 'countries';
+      this._lastCompareData = null;
     }
 
     _readSharedThemeCookie() {
@@ -1212,6 +1214,18 @@
       if (compareClose) compareClose.addEventListener('click', () => setCompareOpen(false));
       if (compareBackdrop) compareBackdrop.addEventListener('click', () => setCompareOpen(false));
       if (compareRefresh) compareRefresh.addEventListener('click', () => this._loadComparisonData(true));
+      document.querySelectorAll('[data-cmp-chart-mode]').forEach((tabBtn) => {
+        tabBtn.addEventListener('click', () => {
+          const nextMode = tabBtn.getAttribute('data-cmp-chart-mode') || 'countries';
+          this._compareChartMode = nextMode;
+          document.querySelectorAll('[data-cmp-chart-mode]').forEach((b) => {
+            const isSel = b.getAttribute('data-cmp-chart-mode') === nextMode;
+            b.classList.toggle('active', isSel);
+            b.setAttribute('aria-pressed', isSel ? 'true' : 'false');
+          });
+          this._renderComparisonChart(this._lastCompareData);
+        });
+      });
 
       if (location.hash === '#compare') {
         setTimeout(() => setCompareOpen(true), 80);
@@ -1528,6 +1542,8 @@
         const ref = forceRefresh ? '1' : '0';
         const res = await fetch('/api/third-party/offensive-agency?hours=24&hide_scanners=' + hideSc + '&refresh=' + ref);
         const data = await res.json();
+        this._lastCompareData = data;
+        this._renderComparisonChart(data);
 
         if (noteEl) {
           if (data.error) {
@@ -1553,7 +1569,7 @@
           }
         } else {
           if (oaEl) oaEl.textContent = 'Unavailable';
-          if (oaSubEl) oaSubEl.textContent = 'Third-party snapshot offline';
+          if (oaSubEl) oaSubEl.textContent = 'offensive.agency snapshot offline';
         }
 
         const ov = data.overlap || {};
@@ -1589,7 +1605,7 @@
         if (oaToolsEl) {
           const tools = (tp && Array.isArray(tp.top_tools)) ? tp.top_tools.slice(0, 6) : [];
           if (tools.length === 0) {
-            oaToolsEl.innerHTML = '<div class="empty-inline">No third-party framework data available</div>';
+            oaToolsEl.innerHTML = '<div class="empty-inline">No offensive.agency framework data available</div>';
           } else {
             const maxT = Math.max(...tools.map((t) => t.total), 1);
             oaToolsEl.innerHTML = tools.map((t) => {
@@ -1610,12 +1626,19 @@
           if (sc.length === 0) {
             countriesEl.innerHTML = '<div class="empty-inline">No overlapping countries recorded in current window</div>';
           } else {
-            countriesEl.innerHTML = sc.map((c) =>
-              '<div class="cmp-pair-row">' +
-                '<span class="cmp-pair-main">' + escapeHtml(c.country_code) + ' · ' + escapeHtml(c.country) + '</span>' +
-                '<span class="cmp-pair-stats mono">Honeypot ' + c.honeypot_pct + '% · 3P ' + c.third_party_pct + '%</span>' +
-              '</div>'
-            ).join('');
+            countriesEl.innerHTML = sc.map((c) => {
+              const label = String(c.country_code || '') + ' · ' + String(c.country || '');
+              const tip = label + ' | HP ' + formatCompact(c.honeypot_hits || 0) + ' hits (' + Number(c.honeypot_pct).toFixed(1) + '%) | OA ' + Number(c.third_party_hosts || 0).toLocaleString() + ' hosts (' + Number(c.third_party_pct).toFixed(1) + '%)';
+              return (
+                '<div class="cmp-pair-row">' +
+                  '<span class="cmp-pair-tip" data-tooltip="' + escapeHtml(tip) + '" aria-label="' + escapeHtml(tip) + '" tabindex="0"><span class="cmp-pair-main">' + escapeHtml(label) + '</span></span>' +
+                  '<span class="cmp-pair-stats mono">' +
+                    '<span class="cmp-metric-col"><span class="cmp-tag cmp-tag-hp">HP</span><span class="cmp-val-hp">' + Number(c.honeypot_pct).toFixed(1) + '%</span></span>' +
+                    '<span class="cmp-metric-col"><span class="cmp-tag cmp-tag-oa">OA</span><span class="cmp-val-oa">' + Number(c.third_party_pct).toFixed(1) + '%</span></span>' +
+                  '</span>' +
+                '</div>'
+              );
+            }).join('');
           }
         }
 
@@ -1625,12 +1648,19 @@
           if (sa.length === 0) {
             asnsEl.innerHTML = '<div class="empty-inline">No overlapping ASNs recorded in current window</div>';
           } else {
-            asnsEl.innerHTML = sa.map((a) =>
-              '<div class="cmp-pair-row">' +
-                '<span class="cmp-pair-main">' + escapeHtml(a.asn) + ' · ' + escapeHtml(a.org) + '</span>' +
-                '<span class="cmp-pair-stats mono">HP ' + formatCompact(a.honeypot_hits) + ' · 3P ' + Number(a.third_party_hosts).toLocaleString() + '</span>' +
-              '</div>'
-            ).join('');
+            asnsEl.innerHTML = sa.map((a) => {
+              const label = String(a.asn || '') + ' · ' + String(a.org || 'Unknown');
+              const tip = label + ' | HP ' + formatCompact(a.honeypot_hits || 0) + ' hits (' + Number(a.honeypot_unique_ips || 0).toLocaleString() + ' IPs) | OA ' + Number(a.third_party_hosts || 0).toLocaleString() + ' hosts';
+              return (
+                '<div class="cmp-pair-row">' +
+                  '<span class="cmp-pair-tip" data-tooltip="' + escapeHtml(tip) + '" aria-label="' + escapeHtml(tip) + '" tabindex="0"><span class="cmp-pair-main">' + escapeHtml(label) + '</span></span>' +
+                  '<span class="cmp-pair-stats mono">' +
+                    '<span class="cmp-metric-col"><span class="cmp-tag cmp-tag-hp">HP</span><span class="cmp-val-hp">' + formatCompact(a.honeypot_hits) + '</span></span>' +
+                    '<span class="cmp-metric-col"><span class="cmp-tag cmp-tag-oa">OA</span><span class="cmp-val-oa">' + Number(a.third_party_hosts).toLocaleString() + '</span></span>' +
+                  '</span>' +
+                '</div>'
+              );
+            }).join('');
           }
         }
 
@@ -1639,22 +1669,22 @@
           const matches = Array.isArray(ov.exact_ip_matches_30d) ? ov.exact_ip_matches_30d : [];
           if (matches.length > 0) {
             ipWrapEl.innerHTML =
-              '<table class="cmp-table"><thead><tr><th>IP</th><th>Honeypot Hits (30d)</th><th>Country</th><th>offensive.agency Tools</th><th>ASN / Org</th></tr></thead><tbody>' +
+              '<table class="cmp-table"><thead><tr><th>IP</th><th><span class="cmp-tag cmp-tag-hp">HP</span> Hits (30d)</th><th>Country</th><th><span class="cmp-tag cmp-tag-oa">OA</span> Tools</th><th>ASN / Org</th></tr></thead><tbody>' +
               matches.map((m) =>
                 '<tr>' +
                   '<td class="mono"><a class="cmp-link" href="' + escapeHtml(m.host_url) + '" target="_blank" rel="noopener noreferrer">' + escapeHtml(m.ip) + '</a></td>' +
-                  '<td class="mono">' + Number(m.honeypot_hits_30d).toLocaleString() + '</td>' +
+                  '<td class="mono cmp-val-hp">' + Number(m.honeypot_hits_30d).toLocaleString() + '</td>' +
                   '<td class="mono">' + escapeHtml(m.country) + '</td>' +
-                  '<td class="mono">' + escapeHtml((m.tools || []).join(', ')) + '</td>' +
+                  '<td class="mono cmp-val-oa">' + escapeHtml((m.tools || []).join(', ')) + '</td>' +
                   '<td>' + escapeHtml((m.asn || '') + ' · ' + (m.org || '')) + '</td>' +
                 '</tr>'
               ).join('') +
               '</tbody></table>';
           } else {
             const recent = (tp && Array.isArray(tp.recent_hosts)) ? tp.recent_hosts.slice(0, 6) : [];
-            const noteHead = '<p class="arch-note" style="margin-bottom:8px;">No exact IP overlap across your passive honeypot captures (30d) and offensive.agency right now. Latest confirmed offensive.agency hosts:</p>';
+            const noteHead = '<p class="arch-note" style="margin-bottom:8px;">No exact IP overlap across passive honeypot captures (30d) and offensive.agency right now. Latest confirmed offensive.agency hosts:</p>';
             if (recent.length === 0) {
-              ipWrapEl.innerHTML = '<div class="empty-inline">No third-party host entries available</div>';
+              ipWrapEl.innerHTML = '<div class="empty-inline">No offensive.agency host entries available</div>';
             } else {
               ipWrapEl.innerHTML = noteHead +
                 '<table class="cmp-table"><thead><tr><th>Host IP</th><th>Country</th><th>Framework(s)</th><th>ASN / Org</th><th>First Seen</th></tr></thead><tbody>' +
@@ -1673,7 +1703,7 @@
         }
       } catch (err) {
         if (noteEl) {
-          noteEl.textContent = 'Failed to load third-party comparison telemetry.';
+          noteEl.textContent = 'Failed to load offensive.agency comparison telemetry.';
           noteEl.classList.remove('hidden');
         }
       } finally {
@@ -1682,6 +1712,95 @@
           refreshBtn.textContent = 'Refresh';
         }
       }
+    }
+
+    _renderComparisonChart(data) {
+      const container = document.getElementById('cmp-overlap-chart');
+      if (!container) return;
+      if (!data || !data.overlap) {
+        container.innerHTML = '<div class="empty-inline">Comparison chart awaits offensive.agency correlation data.</div>';
+        return;
+      }
+
+      const ov = data.overlap;
+      const mode = this._compareChartMode || 'countries';
+      let series = [];
+
+      if (mode === 'asns') {
+        const asns = Array.isArray(ov.shared_asns) ? ov.shared_asns.slice(0, 7) : [];
+        const totalHpAll = Math.max(Number(data.honeypot && data.honeypot.total_events) || 0, 1);
+        const totalOaAll = Math.max(Number(data.third_party && data.third_party.total_hosts) || 0, 1);
+        series = asns.map((a) => ({
+          label: String(a.asn || 'N/A'),
+          fullLabel: String(a.asn || '') + ' - ' + String(a.org || 'Unknown'),
+          hpPct: Number((((Number(a.honeypot_hits) || 0) / totalHpAll) * 100).toFixed(1)),
+          oaPct: Number((((Number(a.third_party_hosts) || 0) / totalOaAll) * 100).toFixed(1)),
+          hpRaw: formatCompact(a.honeypot_hits || 0) + ' hits',
+          oaRaw: Number(a.third_party_hosts || 0).toLocaleString() + ' hosts',
+        }));
+      } else {
+        const countries = Array.isArray(ov.shared_countries) ? ov.shared_countries.slice(0, 8) : [];
+        series = countries.map((c) => ({
+          label: String(c.country_code || 'XX'),
+          fullLabel: String(c.country_code || '') + ' - ' + String(c.country || ''),
+          hpPct: Number(c.honeypot_pct || 0),
+          oaPct: Number(c.third_party_pct || 0),
+          hpRaw: formatCompact(c.honeypot_hits || 0) + ' hits',
+          oaRaw: Number(c.third_party_hosts || 0).toLocaleString() + ' hosts',
+        }));
+      }
+
+      if (series.length === 0) {
+        container.innerHTML = '<div class="empty-inline">No overlapping ' + (mode === 'asns' ? 'ASNs' : 'countries') + ' in the selected window.</div>';
+        return;
+      }
+
+      const maxVal = Math.max(10, ...series.flatMap((s) => [s.hpPct, s.oaPct]));
+      const ceilPct = Math.min(100, Math.ceil(maxVal / 10) * 10);
+      const W = 680;
+      const H = 205;
+      const padL = 42;
+      const padR = 16;
+      const padT = 16;
+      const padB = 34;
+      const plotW = W - padL - padR;
+      const plotH = H - padT - padB;
+      const stepW = plotW / series.length;
+      const barW = Math.max(10, Math.min(20, stepW * 0.28));
+
+      const gridLines = [0, 0.25, 0.5, 0.75, 1].map((t) => {
+        const y = (padT + plotH - t * plotH).toFixed(1);
+        const tick = Math.round(ceilPct * t);
+        return (
+          '<line x1="' + padL + '" y1="' + y + '" x2="' + (W - padR) + '" y2="' + y + '" stroke="var(--border-subtle)" stroke-dasharray="3 3" />' +
+          '<text x="' + (padL - 7) + '" y="' + (Number(y) + 3.5).toFixed(1) + '" text-anchor="end" fill="var(--text-muted)" font-size="10" font-family="var(--font-mono)">' + tick + '%</text>'
+        );
+      }).join('');
+
+      const bars = series.map((s, idx) => {
+        const cx = padL + stepW * idx + stepW / 2;
+        const hpH = Math.max(2, (s.hpPct / ceilPct) * plotH);
+        const oaH = Math.max(2, (s.oaPct / ceilPct) * plotH);
+        const hpX = (cx - barW - 2).toFixed(1);
+        const oaX = (cx + 2).toFixed(1);
+        const hpY = (padT + plotH - hpH).toFixed(1);
+        const oaY = (padT + plotH - oaH).toFixed(1);
+        const tip = escapeHtml(s.fullLabel + ' | HP: ' + s.hpPct + '% (' + s.hpRaw + ') | OA: ' + s.oaPct + '% (' + s.oaRaw + ')');
+        return (
+          '<g>' +
+            '<title>' + tip + '</title>' +
+            '<rect x="' + hpX + '" y="' + hpY + '" width="' + barW.toFixed(1) + '" height="' + hpH.toFixed(1) + '" rx="3" fill="#facc15" stroke="#ca8a04" stroke-width="0.6" opacity="0.95"></rect>' +
+            '<rect x="' + oaX + '" y="' + oaY + '" width="' + barW.toFixed(1) + '" height="' + oaH.toFixed(1) + '" rx="3" fill="#ef4444" stroke="#b91c1c" stroke-width="0.6" opacity="0.92"></rect>' +
+            '<text x="' + cx.toFixed(1) + '" y="' + (padT + plotH + 15) + '" text-anchor="middle" fill="var(--text-primary)" font-size="10.5" font-weight="600" font-family="var(--font-mono)">' + escapeHtml(s.label) + '</text>' +
+          '</g>'
+        );
+      }).join('');
+
+      container.innerHTML =
+        '<svg class="cmp-chart-svg" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Dynamic overlap chart comparing passive honeypots and offensive.agency telemetry">' +
+          gridLines +
+          bars +
+        '</svg>';
     }
   }
 
