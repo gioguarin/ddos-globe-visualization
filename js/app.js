@@ -117,7 +117,7 @@
         serverStats: null,
         events: [],        // newest-first buffer for feed (real SIEM events only)
         selectedEvent: null,
-        mobileTab: window.innerHeight <= 520 ? 'map' : 'feed',
+        mobileTab: window.innerHeight <= 560 ? 'map' : 'feed',
         mobileSheetExpanded: false
       };
 
@@ -949,6 +949,10 @@
       return window.innerWidth <= 900 || (window.innerWidth <= 1024 && window.innerHeight <= 560);
     }
 
+    _isLandscapeMobile() {
+      return window.innerWidth <= 1024 && window.innerHeight <= 560;
+    }
+
     _setMobileTab(tab) {
       const valid = ['feed', 'sensors', 'stats', 'map'];
       const next = valid.includes(tab) ? tab : 'map';
@@ -960,6 +964,9 @@
       if (next === 'map') {
         this.state.mobileSheetExpanded = false;
         shell.classList.remove('mobile-sheet-expanded');
+      } else if (this._isLandscapeMobile()) {
+        this.state.mobileSheetExpanded = true;
+        shell.classList.add('mobile-sheet-expanded');
       }
 
       if (this.dom.mobileDock) {
@@ -982,6 +989,9 @@
       }
       if (this.dom.mobileSheetExpand) {
         this.dom.mobileSheetExpand.textContent = this.state.mobileSheetExpanded ? '▼' : '▲';
+        const label = this.state.mobileSheetExpanded ? 'Shrink drawer' : 'Expand full screen';
+        this.dom.mobileSheetExpand.title = label;
+        this.dom.mobileSheetExpand.setAttribute('aria-label', label);
       }
     }
 
@@ -992,6 +1002,9 @@
       }
       if (this.dom.mobileSheetExpand) {
         this.dom.mobileSheetExpand.textContent = this.state.mobileSheetExpanded ? '▼' : '▲';
+        const label = this.state.mobileSheetExpanded ? 'Shrink drawer' : 'Expand full screen';
+        this.dom.mobileSheetExpand.title = label;
+        this.dom.mobileSheetExpand.setAttribute('aria-label', label);
       }
     }
 
@@ -1329,6 +1342,14 @@
         });
         this.dom.mobileSheetBar.addEventListener('pointercancel', () => { swiping = false; });
       }
+
+      const syncLandscapeFullscreen = () => {
+        if (this._isLandscapeMobile() && this.state.mobileTab !== 'map' && !this.state.mobileSheetExpanded) {
+          this._setMobileSheetExpanded(true);
+        }
+      };
+      window.addEventListener('resize', syncLandscapeFullscreen);
+      window.addEventListener('orientationchange', syncLandscapeFullscreen);
 
       if (this.dom.mobileSensorsClearFilter) {
         this.dom.mobileSensorsClearFilter.addEventListener('click', () => this._toggleSensorFilter(null));

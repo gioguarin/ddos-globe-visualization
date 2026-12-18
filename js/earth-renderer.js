@@ -1480,6 +1480,9 @@
     }
 
     _handleResize() {
+      if (!this.stageEl || this.stageEl.clientWidth < 2 || this.stageEl.clientHeight < 2) {
+        return;
+      }
       const w = Math.max(1, this.stageEl.clientWidth);
       const h = Math.max(1, this.stageEl.clientHeight);
 

@@ -1747,7 +1747,7 @@ html, body {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 0 12px 7px;
+    padding: 0 max(12px, env(safe-area-inset-right, 0px)) 7px max(12px, env(safe-area-inset-left, 0px));
     gap: 8px;
   }
 
@@ -1828,6 +1828,37 @@ html, body {
     flex-direction: column;
   }
 
+  /* True full-screen mobile sheets when expanded (portrait arrow up or automatic in landscape) */
+  #app-shell.mobile-sheet-expanded:not(.mobile-tab-map) #stage {
+    flex: 0 0 0 !important;
+    min-height: 0 !important;
+    height: 0 !important;
+    overflow: hidden !important;
+    visibility: hidden;
+    pointer-events: none;
+  }
+
+  #app-shell.mobile-sheet-expanded:not(.mobile-tab-map) .mobile-sheet-bar {
+    margin-top: 0;
+    border-top-left-radius: 0;
+    border-top-right-radius: 0;
+    box-shadow: none;
+  }
+
+  #app-shell.mobile-sheet-expanded:not(.mobile-tab-map) #left-rail,
+  #app-shell.mobile-sheet-expanded:not(.mobile-tab-map) #right-rail,
+  #app-shell.mobile-sheet-expanded:not(.mobile-tab-map) #mobile-sensors-panel {
+    flex: 1 1 0% !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+  }
+
+  #left-rail .rail-scroll {
+    padding-left: max(12px, env(safe-area-inset-left, 0px));
+    padding-right: max(12px, env(safe-area-inset-right, 0px));
+  }
+
   /* Smooth native touch scrolling inside sheets */
   .rail-scroll,
   .feed-list,
@@ -1839,7 +1870,7 @@ html, body {
 
   /* 4a. Feed Tab Tuning — Filter Chip + Compact 2-Line Rows + Full-Sheet Event Inspector */
   #right-rail .feed-header {
-    padding: 8px 12px;
+    padding: 8px max(12px, env(safe-area-inset-right, 0px)) 8px max(12px, env(safe-area-inset-left, 0px));
   }
 
   #right-rail .feed-title-row {
@@ -1891,7 +1922,7 @@ html, body {
   }
 
   #right-rail .feed-list {
-    padding: 8px 10px;
+    padding: 8px max(10px, env(safe-area-inset-right, 0px)) 8px max(10px, env(safe-area-inset-left, 0px));
     gap: 6px;
   }
 
@@ -1999,7 +2030,7 @@ html, body {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 8px 12px 4px;
+    padding: 8px max(12px, env(safe-area-inset-right, 0px)) 4px max(12px, env(safe-area-inset-left, 0px));
     background: var(--bg-panel);
     flex-shrink: 0;
   }
@@ -2019,7 +2050,7 @@ html, body {
   }
 
   .mobile-sensors-hint {
-    padding: 0 12px 8px;
+    padding: 0 max(12px, env(safe-area-inset-right, 0px)) 8px max(12px, env(safe-area-inset-left, 0px));
     font-size: 10.5px;
     color: var(--text-muted);
     background: var(--bg-panel);
@@ -2030,7 +2061,7 @@ html, body {
   .mobile-sensors-list {
     flex: 1 1 auto;
     overflow-y: auto;
-    padding: 10px;
+    padding: 10px max(10px, env(safe-area-inset-right, 0px)) 10px max(10px, env(safe-area-inset-left, 0px));
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 8px;
@@ -2496,20 +2527,64 @@ html, body {
   :root,
   [data-theme="dark"],
   [data-theme="light"] {
-    --mobile-sheet-h: 54dvh;
+    --header-h: 44px;
+    --mobile-sheet-h: 52dvh;
+  }
+
+  #top-bar {
+    min-height: calc(44px + env(safe-area-inset-top, 0px));
+  }
+
+  .top-left,
+  .top-controls {
+    padding: 4px 0;
+  }
+
+  #btn-compare-telemetry,
+  #btn-view-mode,
+  #btn-theme,
+  #btn-how-it-works {
+    height: 32px;
+  }
+
+  #stage {
+    min-height: 100px;
+  }
+
+  #left-rail,
+  #right-rail,
+  #mobile-sensors-panel {
+    min-height: 120px;
+  }
+
+  .mobile-sheet-drag-zone {
+    padding: 4px 0 2px;
+  }
+
+  .mobile-sheet-bar-row {
+    padding: 0 max(12px, env(safe-area-inset-right, 0px)) 5px max(12px, env(safe-area-inset-left, 0px));
+  }
+
+  .mobile-dock {
+    padding: 3px max(8px, env(safe-area-inset-right, 0px)) calc(4px + env(safe-area-inset-bottom, 0px)) max(8px, env(safe-area-inset-left, 0px));
   }
 
   .mobile-tab-btn {
-    min-height: 40px;
+    min-height: 36px;
     flex-direction: row;
     gap: 6px;
+  }
+
+  .mobile-tab-badge {
+    position: static;
+    margin-left: 2px;
   }
 }
 
 @media (min-width: 641px) and (max-width: 1024px) and (max-height: 560px) {
   .back-link {
     display: inline-flex !important;
-    height: 36px;
+    height: 32px;
     padding: 0 9px;
     border-radius: 8px;
     font-size: 11px;
