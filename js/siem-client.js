@@ -778,6 +778,22 @@
         });
       }
 
+      const aiRaw = raw.ai_traps || raw.aiTraps || null;
+      const aiTraps = aiRaw && typeof aiRaw === 'object' ? {
+        activeNodes: Number(aiRaw.active_nodes ?? 6) || 6,
+        sessionsWindow: Number(aiRaw.sessions_window ?? 0) || 0,
+        sessionsTotal: Number(aiRaw.sessions_total ?? 0) || 0,
+        liveNow: Number(aiRaw.live_now ?? 0) || 0,
+        aiProbeEventsWindow: Number(aiRaw.ai_probe_events_window ?? 0) || 0,
+        aofAttributedSessions: Number(aiRaw.aof_attributed_sessions ?? 0) || 0,
+        aofAttributedEvents: Number(aiRaw.aof_attributed_events ?? 0) || 0,
+        aofSharePct: Number(aiRaw.aof_share_pct ?? 0) || 0,
+        oaCorrelatedSessions: Number(aiRaw.oa_correlated_sessions ?? 0) || 0,
+        interactiveRuns: Number(aiRaw.interactive_runs ?? 0) || 0,
+        canaryTripwires: Number(aiRaw.canary_tripwires ?? 0) || 0,
+        quarantinedPayloads: Number(aiRaw.quarantined_payloads ?? 0) || 0
+      } : null;
+
       return {
         totalAttacks: totalAttacks,
         eventsPerMin: eventsPerMin,
@@ -789,7 +805,8 @@
         topAsns: topAsns,
         topPorts: topPorts,
         topMitre: topMitre,
-        timeline: timeline
+        timeline: timeline,
+        aiTraps: aiTraps
       };
     }
 

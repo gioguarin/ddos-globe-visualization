@@ -8,7 +8,7 @@
   <title>GIO GUARIN · LIVE THREAT SIEM — ddos.gioguarin.com</title>
   <meta name="description" content="Real-time SOCC Threat Intelligence Globe powered by live honeypot SIEM telemetry, 3D WebGL Earth rendering, and 24-hour attack replay.">
   <link rel="icon" type="image/svg+xml" href="favicon.svg?v=globe2">
-  <link rel="stylesheet" href="styles.css?v=mob3">
+  <link rel="stylesheet" href="styles.css?v=mob4">
   <script defer src="https://analytics.gioguarin.com/script.js" data-website-id="56935162-167c-4966-859d-94c6db9babc4" data-domains="ddos.gioguarin.com"></script>
 </head>
 <body>
@@ -65,6 +65,10 @@
         <div class="kpi-chip">
           <span class="kpi-label">Unique IPs</span>
           <span class="kpi-value mono" id="kpi-ips">0</span>
+        </div>
+        <div class="kpi-chip kpi-chip-aof" id="kpi-chip-aof" title="Attacks &amp; sessions attributed to Autonomous Offensive Frameworks (AOFs) across 6 global AI traps">
+          <span class="kpi-label">AOF / AI Traps</span>
+          <span class="kpi-value mono" id="kpi-aof">0</span>
         </div>
         <div class="kpi-chip kpi-chip-vector">
           <span class="kpi-label">Top Vector</span>
@@ -168,6 +172,14 @@
                 <span class="kpi-label">Top Vector</span>
                 <span class="kpi-value" id="mobile-kpi-top-vector">—</span>
               </div>
+              <div class="mobile-kpi-card">
+                <span class="kpi-label">AOF Attacks</span>
+                <span class="kpi-value mono" id="mobile-kpi-aof">0</span>
+              </div>
+              <div class="mobile-kpi-card">
+                <span class="kpi-label">AI Trap Runs</span>
+                <span class="kpi-value mono" id="mobile-kpi-ai-sessions">0</span>
+              </div>
             </div>
             <div class="mobile-spark-row">
               <span class="kpi-label">24H Activity</span>
@@ -230,6 +242,39 @@
             </div>
           </section>
         </div>
+
+        <!-- AI Traps & Autonomous Offensive Frameworks (AOF) -->
+        <section class="rail-section aof-rail-section" aria-label="AI Traps and Autonomous Offensive Framework Attribution">
+          <div class="section-head">
+            <h2>AI Traps &amp; AOFs</h2>
+            <span class="section-meta mono" id="aof-live-badge">6 NODES</span>
+          </div>
+          <div class="aof-mini-grid">
+            <div class="aof-stat-box" title="24-hour probes and exploit attempts attributed to Autonomous Offensive Frameworks (LLM agents, MCP tool crawlers, C2 harvesters, and offensive.agency ASNs)">
+              <span class="aof-stat-k">AOF Attacks</span>
+              <span class="aof-stat-v mono" id="aof-events-val">0</span>
+            </div>
+            <div class="aof-stat-box" title="24-hour wild AI Trap sessions across all 6 honeypots (excluding maintenance)">
+              <span class="aof-stat-k">AI Trap Runs</span>
+              <span class="aof-stat-v mono" id="aof-sessions-val">0</span>
+            </div>
+            <div class="aof-stat-box" title="Sessions matching offensive.agency tracked C2 / AOF network infrastructure">
+              <span class="aof-stat-k">OA Correlated</span>
+              <span class="aof-stat-v mono" id="aof-oa-val">0</span>
+            </div>
+            <div class="aof-stat-box" title="Multi-stage puzzle engagements and Canary API key redemptions">
+              <span class="aof-stat-k">Canary Trips</span>
+              <span class="aof-stat-v mono" id="aof-tripwires-val">0</span>
+            </div>
+          </div>
+          <div class="aof-share-row">
+            <div class="meter-top">
+              <span class="meter-label">AOF Framework Share</span>
+              <span class="meter-val mono" id="aof-share-pct">0%</span>
+            </div>
+            <div class="meter-track"><div class="meter-fill aof-meter-fill" id="aof-share-bar" style="width:0%"></div></div>
+          </div>
+        </section>
 
         <!-- Vector Filters -->
         <section class="rail-section">
@@ -765,8 +810,8 @@
 
   <!-- v2 Real-Data SOCC Threat Intelligence Modules -->
   <script src="js/earth-renderer.js?v=mob3"></script>
-  <script src="js/siem-client.js"></script>
-  <script src="js/app.js?v=mob3"></script>
+  <script src="js/siem-client.js?v=mob4"></script>
+  <script src="js/app.js?v=mob4"></script>
   <script src="js/animated-favicon.js?v=globe2"></script>
 </body>
 </html>

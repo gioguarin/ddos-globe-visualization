@@ -326,6 +326,59 @@ html, body {
   max-width: 136px;
 }
 
+.kpi-chip-aof {
+  border-color: rgba(56, 189, 248, 0.32);
+}
+
+.kpi-chip-aof .kpi-value {
+  color: var(--accent-primary);
+}
+
+.aof-mini-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.aof-stat-box {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: var(--bg-panel);
+  border: 1px solid var(--border-subtle);
+}
+
+.aof-stat-k {
+  font-size: 9px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-muted);
+}
+
+.aof-stat-v {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.aof-share-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.aof-meter-fill {
+  background: linear-gradient(90deg, var(--accent-primary), var(--status-live));
+}
+
+.aof-badge-hot {
+  color: var(--status-live) !important;
+}
+
 .sparkline-box {
   display: flex;
   flex-direction: column;

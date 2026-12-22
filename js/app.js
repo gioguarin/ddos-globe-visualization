@@ -187,6 +187,8 @@
         kpiTotal: $('kpi-total'),
         kpiEpm: $('kpi-epm'),
         kpiIps: $('kpi-ips'),
+        kpiAof: $('kpi-aof'),
+        kpiChipAof: $('kpi-chip-aof'),
         kpiTopVector: $('kpi-top-vector'),
         sparkArea: $('spark-area'),
         sparkLine: $('spark-line'),
@@ -224,6 +226,16 @@
         mobileKpiEpm: $('mobile-kpi-epm'),
         mobileKpiIps: $('mobile-kpi-ips'),
         mobileKpiTopVector: $('mobile-kpi-top-vector'),
+        mobileKpiAof: $('mobile-kpi-aof'),
+        mobileKpiAiSessions: $('mobile-kpi-ai-sessions'),
+
+        aofLiveBadge: $('aof-live-badge'),
+        aofEventsVal: $('aof-events-val'),
+        aofSessionsVal: $('aof-sessions-val'),
+        aofOaVal: $('aof-oa-val'),
+        aofTripwiresVal: $('aof-tripwires-val'),
+        aofSharePct: $('aof-share-pct'),
+        aofShareBar: $('aof-share-bar'),
         mobileSparkArea: $('mobile-spark-area'),
         mobileSparkLine: $('mobile-spark-line'),
 
@@ -555,6 +567,40 @@
       if (this.dom.mobileKpiEpm) this.dom.mobileKpiEpm.textContent = epmStr;
       if (this.dom.mobileKpiIps) this.dom.mobileKpiIps.textContent = ipsStr;
       if (this.dom.mobileKpiTopVector) this.dom.mobileKpiTopVector.textContent = topVecStr;
+
+      // AI Traps & Autonomous Offensive Frameworks (AOF) telemetry
+      const serverAi = this.state.serverStats && this.state.serverStats.aiTraps;
+      const clientAiEvents = filteredEvents.filter((e) =>
+        [11434, 8000, 7860, 3000, 8888].includes(Number(e.dstPort)) ||
+        /AI-ACTOR-PROBE|LLM-GAME-TRAP|LLM-TRIPWIRE/i.test(String(e.payload || ''))
+      ).length;
+      const aofEventsNum = serverAi ? serverAi.aofAttributedEvents : clientAiEvents;
+      const aiSessionsNum = serverAi ? serverAi.sessionsWindow : 0;
+      const oaSessionsNum = serverAi ? serverAi.oaCorrelatedSessions : 0;
+      const tripwiresNum = serverAi ? serverAi.canaryTripwires : 0;
+      const liveTrapsNum = serverAi ? serverAi.liveNow : 0;
+      const sharePct = serverAi ? Math.max(0, Math.min(100, serverAi.aofSharePct)) : (clientAiEvents > 0 ? 100 : 0);
+
+      if (this.dom.kpiAof) this.dom.kpiAof.textContent = formatCompact(aofEventsNum);
+      if (this.dom.kpiChipAof && serverAi) {
+        this.dom.kpiChipAof.title =
+          formatCompact(aofEventsNum) + ' AOF-attributed attacks across ' +
+          formatCompact(aiSessionsNum) + ' wild AI Trap sessions (' +
+          sharePct.toFixed(1) + '% AOF share, ' +
+          tripwiresNum + ' canary exfil tripwires)';
+      }
+      if (this.dom.mobileKpiAof) this.dom.mobileKpiAof.textContent = formatCompact(aofEventsNum);
+      if (this.dom.mobileKpiAiSessions) this.dom.mobileKpiAiSessions.textContent = formatCompact(aiSessionsNum);
+      if (this.dom.aofEventsVal) this.dom.aofEventsVal.textContent = formatCompact(aofEventsNum);
+      if (this.dom.aofSessionsVal) this.dom.aofSessionsVal.textContent = formatCompact(aiSessionsNum);
+      if (this.dom.aofOaVal) this.dom.aofOaVal.textContent = formatCompact(oaSessionsNum);
+      if (this.dom.aofTripwiresVal) this.dom.aofTripwiresVal.textContent = formatCompact(tripwiresNum);
+      if (this.dom.aofSharePct) this.dom.aofSharePct.textContent = sharePct.toFixed(0) + '%';
+      if (this.dom.aofShareBar) this.dom.aofShareBar.style.width = Math.max(sharePct > 0 ? 4 : 0, Math.round(sharePct)) + '%';
+      if (this.dom.aofLiveBadge) {
+        this.dom.aofLiveBadge.textContent = liveTrapsNum > 0 ? (liveTrapsNum + ' LIVE · 6 NODES') : '6 NODES';
+        this.dom.aofLiveBadge.classList.toggle('aof-badge-hot', liveTrapsNum > 0);
+      }
 
       // Sparkline
       const timeline = (stats.timeline && stats.timeline.length >= 2) ? stats.timeline : clientRollup.timeline;
