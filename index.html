@@ -660,19 +660,20 @@
         </div>
 
         <div class="arch-card arch-ping-box">
-          <h3>Try It Live · Send a Hello Header to Any Global Honeypot</h3>
+          <h3>Try It Live · Send a Hello Header via CNCF Spin Wasm Edge</h3>
           <p class="arch-lead" style="margin-bottom:8px;">
-            Want to watch your own live arc cross the globe? Send a harmless single HTTP request with the <code>X-Hello-Gio</code> header to any of our 5 dedicated global sensors — it's protected by a <strong>48-character limit</strong>, <strong>profanity/link censor guard</strong>, and <strong>15s per-IP cooldown</strong>:
+            Want to watch your own live arc cross the globe? Send a harmless single HTTPS request with the <code>X-Hello-Gio</code> header to our capability-sandboxed <strong>CNCF Spin WebAssembly</strong> edge relay (zero sensor IPs exposed, protected by a <strong>48-character limit</strong>, <strong>profanity/link censor guard</strong>, and <strong>15s per-IP KV cooldown</strong>):
           </p>
-          <pre class="arch-cmd mono">curl -H "X-Hello-Gio: Hey Gio, I'm Alex from Austin!" http://eu.honeypot.gioguarin.com</pre>
+          <pre class="arch-cmd mono">curl -H "X-Hello-Gio: Hey Gio, I'm Alex from Austin!" https://ddos.gioguarin.com/api/hello/eu</pre>
           <div class="arch-targets mono">
-            <span><strong>Frankfurt:</strong> eu.honeypot.gioguarin.com</span>
-            <span><strong>Singapore:</strong> sg.honeypot.gioguarin.com</span>
-            <span><strong>Tokyo:</strong> jp.honeypot.gioguarin.com</span>
-            <span><strong>São Paulo:</strong> br.honeypot.gioguarin.com</span>
-            <span><strong>Miami:</strong> mia.honeypot.gioguarin.com</span>
+            <span><strong>Atlanta:</strong> /api/hello/us</span>
+            <span><strong>Miami:</strong> /api/hello/mia</span>
+            <span><strong>São Paulo:</strong> /api/hello/br</span>
+            <span><strong>Frankfurt:</strong> /api/hello/eu</span>
+            <span><strong>Singapore:</strong> /api/hello/sg</span>
+            <span><strong>Tokyo:</strong> /api/hello/jp</span>
           </div>
-          <p class="arch-note">Authorized scope: single harmless HTTP/banner test probes only — no volumetric flooding or DoS testing.</p>
+          <p class="arch-note">Authorized scope: single harmless HTTPS hello pings only; all regional sensor IPs remain masked behind the edge gateway.</p>
         </div>
       </div>
     </div>
