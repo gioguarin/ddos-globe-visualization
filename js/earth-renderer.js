@@ -964,15 +964,40 @@
       );
       dstRing.visible = false;
 
+      // Secondary Hop-1 overlay (Harvester -> Honeypot) for two-hop Canary Exfil chains
+      const hop1PosArray = new Float32Array((ARC_SEGMENTS + 1) * 3);
+      const hop1Geom = new THREE.BufferGeometry();
+      hop1Geom.setAttribute('position', new THREE.BufferAttribute(hop1PosArray, 3));
+      const hop1Mat = new THREE.LineBasicMaterial({
+        color: 0xf59e0b,
+        transparent: true,
+        opacity: 0.88,
+        depthWrite: false
+      });
+      const hop1Line = new THREE.Line(hop1Geom, hop1Mat);
+      hop1Line.visible = false;
+      hop1Line.frustumCulled = false;
+
+      const hop1Dot = new THREE.Mesh(
+        new THREE.CircleGeometry(2.3, 20),
+        new THREE.MeshBasicMaterial({ color: 0xf59e0b, side: THREE.DoubleSide, depthWrite: false })
+      );
+      hop1Dot.visible = false;
+
       this.selOverlay = {
         posArray: posArray,
         geom: geom,
         mat: mat,
         line: this.selLine,
         srcDot: srcDot,
-        dstRing: dstRing
+        dstRing: dstRing,
+        hop1PosArray: hop1PosArray,
+        hop1Geom: hop1Geom,
+        hop1Mat: hop1Mat,
+        hop1Line: hop1Line,
+        hop1Dot: hop1Dot
       };
-      this.arcGroup.add(this.selLine, srcDot, dstRing);
+      this.arcGroup.add(this.selLine, srcDot, dstRing, hop1Line, hop1Dot);
     }
 
     /**
@@ -1082,13 +1107,13 @@
       if (!this._passesFilters(ev)) return;
 
       if (ev.isCanaryExfil && Number.isFinite(ev.dstLat) && Number.isFinite(ev.dstLon) && Number.isFinite(ev.exfilLat) && Number.isFinite(ev.exfilLon)) {
-        const hasHarvesterHop = ev.crossIp && Number.isFinite(ev.srcLat) && Number.isFinite(ev.srcLon) &&
-          (Math.abs(ev.srcLat - ev.exfilLat) > 0.05 || Math.abs(ev.srcLon - ev.exfilLon) > 0.05);
+        const hasHarvesterHop = Number.isFinite(ev.srcLat) && Number.isFinite(ev.srcLon) &&
+          (Math.abs(ev.srcLat - ev.dstLat) > 0.05 || Math.abs(ev.srcLon - ev.dstLon) > 0.05);
         if (hasHarvesterHop) {
           this._activateArcSlot(ev, ev.srcLat, ev.srcLon, ev.dstLat, ev.dstLon, {
             colorHex: '#f59e0b',
             altScale: 0.95,
-            fadeDuration: 2.6,
+            fadeDuration: 3.1,
             initialAge: 0,
             isExfilHop: false,
             c2Cc: ''
@@ -1098,7 +1123,7 @@
           colorHex: '#fde047',
           altScale: 1.32,
           fadeDuration: 4.5,
-          initialAge: hasHarvesterHop ? -0.24 : 0,
+          initialAge: hasHarvesterHop ? -0.26 : 0,
           isExfilHop: true,
           c2Cc: ev.exfilCountryCode || ''
         });
@@ -1265,6 +1290,8 @@
         this.selOverlay.line.visible = false;
         this.selOverlay.srcDot.visible = false;
         this.selOverlay.dstRing.visible = false;
+        this.selOverlay.hop1Line.visible = false;
+        this.selOverlay.hop1Dot.visible = false;
         return;
       }
 
@@ -1311,6 +1338,44 @@
       this.selOverlay.dstRing.quaternion.setFromUnitVectors(Z_AXIS, endN);
       this.selOverlay.dstRing.material.color.set(colorHex);
       this.selOverlay.dstRing.visible = true;
+
+      // Render Hop 1 (Harvester -> Honeypot) alongside Hop 2 (Honeypot -> C2) when inspecting a Canary Exfil chain
+      if (isExfil && Number.isFinite(ev.srcLat) && Number.isFinite(ev.srcLon)) {
+        const hStart = latLonToVec3(ev.srcLat, ev.srcLon, GLOBE_RADIUS + 0.9);
+        const hEnd = latLonToVec3(ev.dstLat, ev.dstLon, GLOBE_RADIUS + 0.9);
+        const hStartN = hStart.clone().normalize();
+        const hEndN = hEnd.clone().normalize();
+        const hDist = hStart.distanceTo(hEnd);
+        const hAlt = clamp(hDist * 0.25, 16, 98);
+        const hOmega = Math.acos(clamp(hStartN.dot(hEndN), -1, 1));
+        for (let i = 0; i <= ARC_SEGMENTS; i++) {
+          const t = i / ARC_SEGMENTS;
+          if (hOmega < 0.001) {
+            tmp.copy(hStartN);
+          } else {
+            const sinO = Math.sin(hOmega);
+            const a = Math.sin((1 - t) * hOmega) / sinO;
+            const b = Math.sin(t * hOmega) / sinO;
+            tmp.set(
+              hStartN.x * a + hEndN.x * b,
+              hStartN.y * a + hEndN.y * b,
+              hStartN.z * a + hEndN.z * b
+            ).normalize();
+          }
+          tmp.multiplyScalar(GLOBE_RADIUS + 0.9 + Math.sin(t * Math.PI) * hAlt);
+          this.selOverlay.hop1PosArray[i * 3] = tmp.x;
+          this.selOverlay.hop1PosArray[i * 3 + 1] = tmp.y;
+          this.selOverlay.hop1PosArray[i * 3 + 2] = tmp.z;
+        }
+        this.selOverlay.hop1Geom.attributes.position.needsUpdate = true;
+        this.selOverlay.hop1Line.visible = true;
+        this.selOverlay.hop1Dot.position.copy(hStartN).multiplyScalar(GLOBE_RADIUS + 1.05);
+        this.selOverlay.hop1Dot.quaternion.setFromUnitVectors(Z_AXIS, hStartN);
+        this.selOverlay.hop1Dot.visible = true;
+      } else {
+        this.selOverlay.hop1Line.visible = false;
+        this.selOverlay.hop1Dot.visible = false;
+      }
 
       if (shouldFocus) {
         // Focus smoothly on midpoint between source and destination
@@ -2344,6 +2409,33 @@
             const my = (p0.y + p2.y) * 0.5 - clamp(dist * 0.24, 18, 125);
 
             ctx.save();
+            // Draw Hop 1 (Harvester -> Honeypot) dashed amber line for Canary Exfil chains
+            if (isExfil && Number.isFinite(ev.srcLat) && Number.isFinite(ev.srcLon)) {
+              const adjHpLon = shortestDstLon(ev.srcLon, ev.dstLon);
+              const h0 = toXY(baseX, ev.srcLat, ev.srcLon);
+              const h2 = toXY(baseX, ev.dstLat, adjHpLon);
+              const hmx = (h0.x + h2.x) * 0.5;
+              const hDist = Math.hypot(h2.x - h0.x, h2.y - h0.y);
+              const hmy = (h0.y + h2.y) * 0.5 - clamp(hDist * 0.19, 14, 96);
+              ctx.strokeStyle = '#f59e0b';
+              ctx.lineWidth = 2.0;
+              ctx.setLineDash([5, 4]);
+              ctx.beginPath();
+              ctx.moveTo(h0.x, h0.y);
+              ctx.quadraticCurveTo(hmx, hmy, h2.x, h2.y);
+              ctx.stroke();
+              ctx.setLineDash([]);
+
+              ctx.fillStyle = '#f59e0b';
+              ctx.beginPath();
+              ctx.arc(h0.x, h0.y, 4.0, 0, Math.PI * 2);
+              ctx.fill();
+              if (ev.crossIp || Math.hypot(h0.x - p2.x, h0.y - p2.y) > 22) {
+                ctx.font = '700 10px -apple-system, BlinkMacSystemFont, sans-serif';
+                ctx.fillText('1. HARVEST' + (ev.srcCountryCode ? ' [' + ev.srcCountryCode + ']' : ''), h0.x + 7, h0.y + 13);
+              }
+            }
+
             ctx.strokeStyle = col;
             ctx.lineWidth = isExfil ? 2.9 : 2.5;
             ctx.beginPath();
@@ -2361,7 +2453,8 @@
             if (isExfil) {
               ctx.fillStyle = '#fde047';
               ctx.font = '700 10.5px -apple-system, BlinkMacSystemFont, sans-serif';
-              ctx.fillText('C2 EXFIL' + (ev.exfilCountryCode ? ' [' + ev.exfilCountryCode + ']' : ''), p2.x + 8, p2.y - 6);
+              const stepPrefix = ev.crossIp ? '2. C2 EXFIL' : 'C2 EXFIL';
+              ctx.fillText(stepPrefix + (ev.exfilCountryCode ? ' [' + ev.exfilCountryCode + ']' : ''), p2.x + 8, p2.y - 6);
             }
             ctx.restore();
           }

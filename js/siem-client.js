@@ -612,13 +612,12 @@
         name: String(raw.name || raw.label || raw.sensor_id || id),
         region: region || (fallbackGeo ? fallbackGeo.city : 'Edge'),
         city: String(raw.city || (fallbackGeo ? fallbackGeo.city : region || 'Sensor')),
-        provider: String(raw.provider || 'Linode'),
+        provider: 'Regional Honeypot',
         lat: lat,
         lon: lon,
         status: status,
         lastSeen: lastSeen,
-        eventCount: Number(raw.event_count ?? raw.events_24h ?? raw.attacks_24h ?? raw.count ?? 0) || 0,
-        ip: String(raw.ip || raw.public_ip || '')
+        eventCount: Number(raw.event_count ?? raw.events_24h ?? raw.attacks_24h ?? raw.count ?? 0) || 0
       };
     }
 

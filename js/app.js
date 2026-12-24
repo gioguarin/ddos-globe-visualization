@@ -13,7 +13,7 @@
       id: 'staged-eu-central',
       name: 'Frankfurt Honeypot',
       region: 'eu-central',
-      provider: 'Linode · g6-nanode-1 ($5/mo)',
+      provider: 'Regional Honeypot',
       lat: 50.1109,
       lon: 8.6821,
       status: 'staged',
@@ -24,7 +24,7 @@
       id: 'staged-ap-south',
       name: 'Singapore Honeypot',
       region: 'ap-south',
-      provider: 'Linode · g6-nanode-1 ($5/mo)',
+      provider: 'Regional Honeypot',
       lat: 1.3521,
       lon: 103.8198,
       status: 'staged',
@@ -35,7 +35,7 @@
       id: 'staged-ap-northeast',
       name: 'Tokyo Honeypot',
       region: 'ap-northeast',
-      provider: 'Linode · g6-nanode-1 ($5/mo)',
+      provider: 'Regional Honeypot',
       lat: 35.6762,
       lon: 139.6503,
       status: 'staged',
@@ -46,7 +46,7 @@
       id: 'staged-br-gru',
       name: 'São Paulo Honeypot',
       region: 'br-gru',
-      provider: 'Linode · Dedicated g6-nanode-1 ($5/mo)',
+      provider: 'Regional Honeypot',
       lat: -23.5505,
       lon: -46.6333,
       status: 'staged',
@@ -57,7 +57,7 @@
       id: 'staged-us-mia',
       name: 'Miami Honeypot',
       region: 'us-mia',
-      provider: 'Linode · Dedicated g6-nanode-1 ($5/mo)',
+      provider: 'Regional Honeypot',
       lat: 25.7617,
       lon: -80.1918,
       status: 'staged',
@@ -275,9 +275,11 @@
         inspector: $('event-inspector'),
         inspVectorBadge: $('insp-vector-badge'),
         inspTime: $('insp-time'),
+        inspSrcLabel: $('insp-src-label'),
         inspSrcIp: $('insp-src-ip'),
         inspOrigin: $('insp-origin'),
         inspAsn: $('insp-asn'),
+        inspSensorLabel: $('insp-sensor-label'),
         inspSensor: $('insp-sensor'),
         inspProtoPort: $('insp-proto-port'),
         inspMitre: $('insp-mitre'),
@@ -956,8 +958,13 @@
         const sensorShort = (ev.dstSensorName || 'Honeypot').replace(/\s*\([^)]*\)/g, '');
         const exfilC2Label = [ev.exfilIp || 'C2', ev.exfilCountryCode || ev.exfilCountry, ev.exfilAsn].filter(Boolean).join(' · ');
         const exfilLine = ev.isCanaryExfil
-          ? '<div class="sr-exfil-route mono">' + escapeHtml(sensorShort + ' -> C2 ' + exfilC2Label) + '</div>'
+          ? '<div class="sr-exfil-route mono">' + escapeHtml(sensorShort + ' (IP Hidden) -> C2 ' + exfilC2Label) + '</div>'
           : '';
+        const primaryIpDisplay = ev.isCanaryExfil
+          ? (ev.crossIp && ev.exfilIp && ev.srcIp !== ev.exfilIp
+              ? ('Harvester ' + ev.srcIp)
+              : ('C2 ' + (ev.exfilIp || ev.srcIp)))
+          : ev.srcIp;
 
         parts.push(
           '<button class="siem-row vec-' + escapeHtml(ev.vector) + (isSel ? ' selected' : '') + (isHello ? ' is-hello' : '') + (ev.isCanaryExfil ? ' is-canary-exfil' : '') + '" data-event-id="' + escapeHtml(ev.id) + '">' +
@@ -966,7 +973,7 @@
               '<span class="sr-time mono">' + escapeHtml(formatTimeShort(ev.ts)) + '</span>' +
             '</div>' +
             '<div class="sr-mid">' +
-              '<span class="sr-ip mono">' + ccHtml + escapeHtml(ev.srcIp) + '</span>' +
+              '<span class="sr-ip mono">' + ccHtml + escapeHtml(primaryIpDisplay) + '</span>' +
               '<span class="sr-port mono">' + escapeHtml(portText) + '</span>' +
             '</div>' +
             exfilLine +
@@ -1003,14 +1010,23 @@
       this.dom.inspVectorBadge.style.background = vecColor;
       this.dom.inspVectorBadge.style.color = ev.vector === 'canary' ? '#0f172a' : '#ffffff';
       this.dom.inspTime.textContent = ev.isoTime.replace('T', ' ').slice(0, 19) + 'Z';
-      this.dom.inspSrcIp.textContent = ev.isCanaryExfil && ev.exfilIp
-        ? (ev.srcIp + ' -> ' + ev.exfilIp)
-        : ev.srcIp;
+      if (ev.isCanaryExfil) {
+        const isTwoIp = ev.crossIp && ev.exfilIp && ev.srcIp !== ev.exfilIp;
+        if (this.dom.inspSrcLabel) {
+          this.dom.inspSrcLabel.textContent = isTwoIp ? 'Harvester -> C2 IP' : 'Attacker C2 IP';
+        }
+        this.dom.inspSrcIp.textContent = isTwoIp
+          ? (ev.srcIp + ' -> ' + ev.exfilIp)
+          : (ev.exfilIp || ev.srcIp);
+      } else {
+        if (this.dom.inspSrcLabel) this.dom.inspSrcLabel.textContent = 'Attacker IP';
+        this.dom.inspSrcIp.textContent = ev.srcIp;
+      }
 
       const originParts = [ev.srcCity, ev.srcCountry].filter(Boolean);
       const originStr = originParts.join(', ') + (ev.srcCountryCode ? ' (' + ev.srcCountryCode + ')' : '');
       const exfilDestStr = ev.isCanaryExfil && (ev.exfilCountry || ev.exfilCountryCode)
-        ? (' -> C2 ' + (ev.exfilCountry || ev.exfilCountryCode))
+        ? (ev.crossIp ? (' -> C2 ' + (ev.exfilCountry || ev.exfilCountryCode)) : '')
         : '';
       this.dom.inspOrigin.textContent = (originStr || 'Unknown') + exfilDestStr;
 
@@ -1020,6 +1036,9 @@
       const asnPrefix = asnSource.asn ? ('AS' + String(asnSource.asn).replace(/^AS/i, '') + ' · ') : '';
       this.dom.inspAsn.textContent = (asnPrefix + (asnSource.org || '')).replace(/\s*·\s*$/, '') || 'Unknown ASN';
 
+      if (this.dom.inspSensorLabel) {
+        this.dom.inspSensorLabel.textContent = 'Honeypot (IP Hidden)';
+      }
       this.dom.inspSensor.textContent = ev.dstSensorName + (ev.dstRegion ? ' (' + ev.dstRegion + ')' : '');
       this.dom.inspProtoPort.textContent = ev.protocol + (ev.dstPort ? ' / :' + ev.dstPort : '');
       this.dom.inspMitre.textContent = ev.mitreId + (ev.mitreName ? ' · ' + ev.mitreName : '');
@@ -1508,13 +1527,16 @@
         if (this.renderer) this.renderer.zoomBy(65);
       });
 
-      // Right Rail SIEM Feed Click -> Select & Inspect
+      // Right Rail SIEM Feed Click -> Select & Inspect (and replay two-hop Canary Exfil chain pulse)
       this.dom.feedList.addEventListener('click', (e) => {
         const row = e.target.closest('.siem-row');
         if (!row) return;
         const id = row.getAttribute('data-event-id');
         const found = this.state.events.find((ev) => ev.id === id);
         if (found) {
+          if (found.isCanaryExfil && this.renderer) {
+            this.renderer.spawnAttack(found);
+          }
           this._selectEvent(found, true);
         }
       });
@@ -1524,7 +1546,29 @@
 
       this.dom.btnCopyEvent.addEventListener('click', () => {
         if (!this.state.selectedEvent || !navigator.clipboard) return;
-        navigator.clipboard.writeText(JSON.stringify(this.state.selectedEvent, null, 2)).then(() => {
+        const ev = this.state.selectedEvent;
+        const publicExport = {
+          id: ev.id,
+          isoTime: ev.isoTime,
+          vector: ev.vectorLabel,
+          mitreId: ev.mitreId,
+          mitreName: ev.mitreName,
+          attackerIpMasked: ev.srcIp,
+          attackerCountry: ev.srcCountryCode || ev.srcCountry,
+          attackerAsn: ev.srcAsn,
+          attackerOrg: ev.srcOrg,
+          c2ExfilIpMasked: ev.isCanaryExfil ? (ev.exfilIp || ev.srcIp) : undefined,
+          c2Country: ev.isCanaryExfil ? (ev.exfilCountryCode || ev.exfilCountry) : undefined,
+          c2Asn: ev.isCanaryExfil ? ev.exfilAsn : undefined,
+          c2Org: ev.isCanaryExfil ? ev.exfilOrg : undefined,
+          crossIpRedemption: ev.isCanaryExfil ? ev.crossIp : undefined,
+          targetHoneypotRegion: ev.dstRegion || ev.dstSensorName,
+          targetHoneypotIp: '[REDACTED]',
+          protocol: ev.protocol,
+          dstPort: ev.dstPort,
+          sample: ev.payload || null
+        };
+        navigator.clipboard.writeText(JSON.stringify(publicExport, null, 2)).then(() => {
           this.dom.btnCopyEvent.textContent = 'Copied';
           setTimeout(() => { this.dom.btnCopyEvent.textContent = 'Copy'; }, 1200);
         }).catch(() => {});
