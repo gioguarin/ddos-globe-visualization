@@ -16,6 +16,7 @@
   const Y_AXIS = new THREE.Vector3(0, 1, 0);
 
   const VECTOR_COLORS = {
+    canary: '#fde047',
     ssh: '#f58220',
     l7: '#009bde',
     udp: '#ef4444',
@@ -930,7 +931,9 @@
           srcLat: 0,
           srcLon: 0,
           dstLat: 0,
-          dstLon: 0
+          dstLon: 0,
+          isExfilHop: false,
+          c2Cc: ''
         });
       }
     }
@@ -1070,23 +1073,65 @@
 
     /**
      * Spawn a real SIEM attack arc using the pre-allocated 120-slot pool.
+     * For Canary Exfil detonations, launches an outbound bright-yellow arc
+     * pointing from the breached Honeypot to the external C2 destination
+     * (paired with an optional amber Harvester -> Honeypot first hop when cross-IP).
      */
     spawnAttack(ev) {
       if (!ev) return;
-      if (!Number.isFinite(ev.srcLat) || !Number.isFinite(ev.srcLon)) return;
-      if (!Number.isFinite(ev.dstLat) || !Number.isFinite(ev.dstLon)) return;
       if (!this._passesFilters(ev)) return;
 
+      if (ev.isCanaryExfil && Number.isFinite(ev.dstLat) && Number.isFinite(ev.dstLon) && Number.isFinite(ev.exfilLat) && Number.isFinite(ev.exfilLon)) {
+        const hasHarvesterHop = ev.crossIp && Number.isFinite(ev.srcLat) && Number.isFinite(ev.srcLon) &&
+          (Math.abs(ev.srcLat - ev.exfilLat) > 0.05 || Math.abs(ev.srcLon - ev.exfilLon) > 0.05);
+        if (hasHarvesterHop) {
+          this._activateArcSlot(ev, ev.srcLat, ev.srcLon, ev.dstLat, ev.dstLon, {
+            colorHex: '#f59e0b',
+            altScale: 0.95,
+            fadeDuration: 2.6,
+            initialAge: 0,
+            isExfilHop: false,
+            c2Cc: ''
+          });
+        }
+        this._activateArcSlot(ev, ev.dstLat, ev.dstLon, ev.exfilLat, ev.exfilLon, {
+          colorHex: '#fde047',
+          altScale: 1.32,
+          fadeDuration: 4.5,
+          initialAge: hasHarvesterHop ? -0.24 : 0,
+          isExfilHop: true,
+          c2Cc: ev.exfilCountryCode || ''
+        });
+        return;
+      }
+
+      if (!Number.isFinite(ev.srcLat) || !Number.isFinite(ev.srcLon)) return;
+      if (!Number.isFinite(ev.dstLat) || !Number.isFinite(ev.dstLon)) return;
+
+      this._activateArcSlot(ev, ev.srcLat, ev.srcLon, ev.dstLat, ev.dstLon, {
+        colorHex: VECTOR_COLORS[ev.vector] || '#009bde',
+        altScale: 1.0,
+        fadeDuration: 2.4,
+        initialAge: 0,
+        isExfilHop: false,
+        c2Cc: ''
+      });
+    }
+
+    _activateArcSlot(ev, sLat, sLon, dLat, dLon, opts) {
       const slot = this.arcPool[this.poolCursor];
       this.poolCursor = (this.poolCursor + 1) % ARC_POOL_SIZE;
 
-      const start = latLonToVec3(ev.srcLat, ev.srcLon, GLOBE_RADIUS + 0.6);
-      const end = latLonToVec3(ev.dstLat, ev.dstLon, GLOBE_RADIUS + 0.6);
-      const colorHex = VECTOR_COLORS[ev.vector] || '#009bde';
+      const start = latLonToVec3(sLat, sLon, GLOBE_RADIUS + 0.6);
+      const end = latLonToVec3(dLat, dLon, GLOBE_RADIUS + 0.6);
+      const colorHex = (opts && opts.colorHex) || VECTOR_COLORS[ev.vector] || '#009bde';
+      const altScale = (opts && opts.altScale) || 1.0;
+      const isExfilHop = Boolean(opts && opts.isExfilHop);
+      const initialAge = (opts && typeof opts.initialAge === 'number') ? opts.initialAge : 0;
 
       // Build elevated great-circle curve points
       const chordDist = start.distanceTo(end);
-      const arcAltitude = clamp(chordDist * 0.28, 16, 105);
+      const arcAltitude = clamp(chordDist * 0.28 * altScale, isExfilHop ? 24 : 16, isExfilHop ? 128 : 105);
       const startN = start.clone().normalize();
       const endN = end.clone().normalize();
       const dot = clamp(startN.dot(endN), -1, 1);
@@ -1115,25 +1160,28 @@
         slot.points[i] = { x: tmp.x, y: tmp.y, z: tmp.z };
       }
 
+      const visibleNow = initialAge >= 0;
       slot.lineGeom.attributes.position.needsUpdate = true;
       slot.lineGeom.setDrawRange(0, 2);
       slot.lineMat.color.set(colorHex);
-      slot.lineMat.opacity = 0.88;
-      slot.line.visible = true;
+      slot.lineMat.opacity = isExfilHop ? 0.98 : 0.88;
+      slot.line.visible = visibleNow;
 
-      slot.headMat.color.set(colorHex);
+      slot.headMat.color.set(isExfilHop ? '#fef9c3' : colorHex);
       slot.headMat.opacity = 1.0;
+      const headScale = isExfilHop ? 1.55 : 1.0;
+      slot.head.scale.set(headScale, headScale, headScale);
       slot.head.position.set(slot.posArray[0], slot.posArray[1], slot.posArray[2]);
-      slot.head.visible = true;
+      slot.head.visible = visibleNow;
 
       // Tangent-aligned origin marker flat on the source surface
       slot.originDot.position.copy(startN).multiplyScalar(GLOBE_RADIUS + 0.75);
       slot.originDot.quaternion.setFromUnitVectors(Z_AXIS, startN);
       slot.originMat.color.set(colorHex);
-      slot.originMat.opacity = 0.85;
-      slot.originDot.visible = true;
+      slot.originMat.opacity = isExfilHop ? 0.96 : 0.85;
+      slot.originDot.visible = visibleNow;
 
-      // Tangent-aligned expanding impact ripple flat on the target sensor surface
+      // Tangent-aligned expanding impact ripple flat on the target surface
       slot.ripple.position.copy(endN).multiplyScalar(GLOBE_RADIUS + 0.85);
       slot.ripple.quaternion.setFromUnitVectors(Z_AXIS, endN);
       slot.ripple.scale.set(0.2, 0.2, 1);
@@ -1144,13 +1192,15 @@
       slot.active = true;
       slot.event = ev;
       slot.colorHex = colorHex;
-      slot.age = 0;
-      slot.travelDuration = clamp(0.9 + (chordDist / 400) * 1.15, 0.85, 2.0);
-      slot.fadeDuration = 2.4;
-      slot.srcLat = ev.srcLat;
-      slot.srcLon = ev.srcLon;
-      slot.dstLat = ev.dstLat;
-      slot.dstLon = ev.dstLon;
+      slot.age = initialAge;
+      slot.travelDuration = clamp(0.9 + (chordDist / 400) * 1.15, 0.85, isExfilHop ? 2.25 : 2.0);
+      slot.fadeDuration = (opts && opts.fadeDuration) || 2.4;
+      slot.srcLat = sLat;
+      slot.srcLon = sLon;
+      slot.dstLat = dLat;
+      slot.dstLon = dLon;
+      slot.isExfilHop = isExfilHop;
+      slot.c2Cc = (opts && opts.c2Cc) || '';
     }
 
     clearArcs() {
@@ -1205,19 +1255,25 @@
 
     selectEvent(ev, shouldFocus) {
       this.selectedEvent = ev || null;
-      if (!ev || !Number.isFinite(ev.srcLat) || !Number.isFinite(ev.dstLat)) {
+      const isExfil = Boolean(ev && ev.isCanaryExfil && Number.isFinite(ev.dstLat) && Number.isFinite(ev.exfilLat));
+      const fromLat = isExfil ? ev.dstLat : (ev && ev.srcLat);
+      const fromLon = isExfil ? ev.dstLon : (ev && ev.srcLon);
+      const toLat = isExfil ? ev.exfilLat : (ev && ev.dstLat);
+      const toLon = isExfil ? ev.exfilLon : (ev && ev.dstLon);
+
+      if (!ev || !Number.isFinite(fromLat) || !Number.isFinite(toLat)) {
         this.selOverlay.line.visible = false;
         this.selOverlay.srcDot.visible = false;
         this.selOverlay.dstRing.visible = false;
         return;
       }
 
-      const start = latLonToVec3(ev.srcLat, ev.srcLon, GLOBE_RADIUS + 1.0);
-      const end = latLonToVec3(ev.dstLat, ev.dstLon, GLOBE_RADIUS + 1.0);
+      const start = latLonToVec3(fromLat, fromLon, GLOBE_RADIUS + 1.0);
+      const end = latLonToVec3(toLat, toLon, GLOBE_RADIUS + 1.0);
       const startN = start.clone().normalize();
       const endN = end.clone().normalize();
       const chordDist = start.distanceTo(end);
-      const arcAlt = clamp(chordDist * 0.3, 20, 112);
+      const arcAlt = clamp(chordDist * (isExfil ? 0.36 : 0.3), isExfil ? 26 : 20, isExfil ? 130 : 112);
       const omega = Math.acos(clamp(startN.dot(endN), -1, 1));
       const tmp = new THREE.Vector3();
 
@@ -1258,11 +1314,11 @@
 
       if (shouldFocus) {
         // Focus smoothly on midpoint between source and destination
-        const midLat = (ev.srcLat + ev.dstLat) * 0.5;
-        let dLon = ev.dstLon - ev.srcLon;
+        const midLat = (fromLat + toLat) * 0.5;
+        let dLon = toLon - fromLon;
         if (dLon > 180) dLon -= 360;
         if (dLon < -180) dLon += 360;
-        let midLon = ev.srcLon + dLon * 0.5;
+        let midLon = fromLon + dLon * 0.5;
         if (midLon > 180) midLon -= 360;
         if (midLon < -180) midLon += 360;
         this.focusOn(midLat, midLon, 470);
@@ -1848,6 +1904,13 @@
           if (Math.hypot(px - sx, py - sy) <= eventRadius) {
             return { kind: 'event', event: slot.event };
           }
+          if (slot.isExfilHop) {
+            const dx = baseX + ((slot.dstLon + 180) / 360) * m.worldW;
+            const dy = tv.originY + ((90 - slot.dstLat) / 180) * m.worldH;
+            if (Math.hypot(px - dx, py - dy) <= eventRadius + 3) {
+              return { kind: 'event', event: slot.event };
+            }
+          }
         }
       }
       return null;
@@ -1922,6 +1985,13 @@
         if (!s.active) continue;
 
         s.age += dt;
+        if (s.age < 0) {
+          s.line.visible = false;
+          s.head.visible = false;
+          s.originDot.visible = false;
+          s.ripple.visible = false;
+          continue;
+        }
         const totalLife = s.travelDuration + s.fadeDuration;
         if (s.age >= totalLife) {
           s.active = false;
@@ -1937,9 +2007,11 @@
 
         if (travelP < 1) {
           const headIdx = Math.max(1, Math.floor(travelP * ARC_SEGMENTS));
-          const tailIdx = Math.max(0, headIdx - 28);
+          const tailLen = s.isExfilHop ? 38 : 28;
+          const tailIdx = Math.max(0, headIdx - tailLen);
           s.lineGeom.setDrawRange(tailIdx, headIdx - tailIdx + 1);
-          s.lineMat.opacity = 0.88;
+          s.lineMat.opacity = s.isExfilHop ? 0.98 : 0.88;
+          s.line.visible = true;
 
           const pt = s.points[headIdx];
           if (pt) {
@@ -1947,22 +2019,25 @@
           }
           s.head.visible = true;
           s.headMat.opacity = 1.0;
-          s.originMat.opacity = 0.85 * (1 - travelP * 0.4);
+          s.originDot.visible = true;
+          s.originMat.opacity = (s.isExfilHop ? 0.96 : 0.85) * (1 - travelP * 0.35);
           s.ripple.visible = false;
         } else {
           // Impact phase: tangent-aligned surface ripple expands cleanly & arc fades
           const fadeP = clamp((s.age - s.travelDuration) / s.fadeDuration, 0, 1);
           s.lineGeom.setDrawRange(0, ARC_SEGMENTS + 1);
-          s.lineMat.opacity = (1 - fadeP) * 0.55;
+          s.lineMat.opacity = (1 - fadeP) * (s.isExfilHop ? 0.78 : 0.55);
+          s.line.visible = true;
           s.head.visible = false;
-          s.originMat.opacity = (1 - fadeP) * 0.5;
+          s.originDot.visible = true;
+          s.originMat.opacity = (1 - fadeP) * (s.isExfilHop ? 0.7 : 0.5);
 
-          const rippleP = clamp(fadeP * 1.45, 0, 1);
+          const rippleP = clamp(fadeP * (s.isExfilHop ? 1.15 : 1.45), 0, 1);
           if (rippleP < 1) {
             s.ripple.visible = true;
-            const sc = 0.4 + rippleP * 4.2;
+            const sc = 0.4 + rippleP * (s.isExfilHop ? 5.6 : 4.2);
             s.ripple.scale.set(sc, sc, 1);
-            s.rippleMat.opacity = (1 - rippleP) * 0.92;
+            s.rippleMat.opacity = (1 - rippleP) * (s.isExfilHop ? 0.98 : 0.92);
           } else {
             s.ripple.visible = false;
           }
@@ -2186,7 +2261,7 @@
         const baseX = tv.originX + t * m.worldW;
         for (let i = 0; i < this.arcPool.length; i++) {
           const s = this.arcPool[i];
-          if (!s.active) continue;
+          if (!s.active || s.age < 0) continue;
           const adjDstLon = shortestDstLon(s.srcLon, s.dstLon);
           const p0 = toXY(baseX, s.srcLat, s.srcLon);
           const p2 = toXY(baseX, s.dstLat, adjDstLon);
@@ -2194,15 +2269,16 @@
 
           const mx = (p0.x + p2.x) * 0.5;
           const dist = Math.hypot(p2.x - p0.x, p2.y - p0.y);
-          const my = (p0.y + p2.y) * 0.5 - clamp(dist * 0.22, 14, 120);
+          const my = (p0.y + p2.y) * 0.5 - clamp(dist * (s.isExfilHop ? 0.28 : 0.22), 14, 136);
 
           const travelP = clamp(s.age / s.travelDuration, 0, 1);
           const fadeP = travelP >= 1 ? clamp((s.age - s.travelDuration) / s.fadeDuration, 0, 1) : 0;
 
           ctx.save();
           ctx.strokeStyle = s.colorHex;
-          ctx.globalAlpha = travelP < 1 ? 0.85 : (1 - fadeP) * 0.45;
-          ctx.lineWidth = clamp(1.35 * Math.sqrt(this.map2dCam.zoom), 1.35, 2.4);
+          ctx.globalAlpha = travelP < 1 ? (s.isExfilHop ? 0.98 : 0.85) : (1 - fadeP) * (s.isExfilHop ? 0.72 : 0.45);
+          const baseLw = clamp(1.35 * Math.sqrt(this.map2dCam.zoom), 1.35, 2.4);
+          ctx.lineWidth = s.isExfilHop ? baseLw * 1.45 : baseLw;
           ctx.beginPath();
           ctx.moveTo(p0.x, p0.y);
           ctx.quadraticCurveTo(mx, my, p2.x, p2.y);
@@ -2210,7 +2286,7 @@
 
           ctx.fillStyle = s.colorHex;
           ctx.beginPath();
-          ctx.arc(p0.x, p0.y, 2.6, 0, Math.PI * 2);
+          ctx.arc(p0.x, p0.y, s.isExfilHop ? 3.3 : 2.6, 0, Math.PI * 2);
           ctx.fill();
 
           if (travelP < 1) {
@@ -2218,19 +2294,28 @@
             const hx = omt * omt * p0.x + 2 * omt * travelP * mx + travelP * travelP * p2.x;
             const hy = omt * omt * p0.y + 2 * omt * travelP * my + travelP * travelP * p2.y;
             ctx.globalAlpha = 1;
-            ctx.fillStyle = '#ffffff';
+            ctx.fillStyle = s.isExfilHop ? '#fef08a' : '#ffffff';
             ctx.beginPath();
-            ctx.arc(hx, hy, 3.1, 0, Math.PI * 2);
+            ctx.arc(hx, hy, s.isExfilHop ? 4.2 : 3.1, 0, Math.PI * 2);
             ctx.fill();
           } else {
-            const ripP = clamp(fadeP * 1.4, 0, 1);
+            const ripP = clamp(fadeP * (s.isExfilHop ? 1.1 : 1.4), 0, 1);
             if (ripP < 1) {
-              ctx.globalAlpha = (1 - ripP) * 0.9;
+              ctx.globalAlpha = (1 - ripP) * 0.95;
               ctx.strokeStyle = s.colorHex;
-              ctx.lineWidth = 1.6;
+              ctx.lineWidth = s.isExfilHop ? 2.1 : 1.6;
               ctx.beginPath();
-              ctx.arc(p2.x, p2.y, 3 + ripP * 18, 0, Math.PI * 2);
+              ctx.arc(p2.x, p2.y, 3.5 + ripP * (s.isExfilHop ? 25 : 18), 0, Math.PI * 2);
               ctx.stroke();
+            }
+            if (s.isExfilHop && fadeP < 0.88) {
+              ctx.globalAlpha = (1 - fadeP / 0.88) * 0.95;
+              ctx.fillStyle = '#fde047';
+              ctx.beginPath();
+              ctx.arc(p2.x, p2.y, 3.8, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.font = '700 10px -apple-system, BlinkMacSystemFont, sans-serif';
+              ctx.fillText('C2 EXFIL' + (s.c2Cc ? ' [' + s.c2Cc + ']' : ''), p2.x + 8, p2.y - 6);
             }
           }
           ctx.restore();
@@ -2238,36 +2323,48 @@
       }
 
       // Draw selected event trajectory across visible tiles
-      if (this.selectedEvent && Number.isFinite(this.selectedEvent.srcLat) && Number.isFinite(this.selectedEvent.dstLat)) {
+      if (this.selectedEvent) {
         const ev = this.selectedEvent;
-        const adjDstLon = shortestDstLon(ev.srcLon, ev.dstLon);
-        const col = VECTOR_COLORS[ev.vector] || '#009bde';
-        for (let t = tv.minTile; t <= tv.maxTile; t++) {
-          const baseX = tv.originX + t * m.worldW;
-          const p0 = toXY(baseX, ev.srcLat, ev.srcLon);
-          const p2 = toXY(baseX, ev.dstLat, adjDstLon);
-          if (Math.max(p0.x, p2.x) < -120 || Math.min(p0.x, p2.x) > m.w + 120) continue;
+        const isExfil = Boolean(ev.isCanaryExfil && Number.isFinite(ev.dstLat) && Number.isFinite(ev.exfilLat));
+        const fromLat = isExfil ? ev.dstLat : ev.srcLat;
+        const fromLon = isExfil ? ev.dstLon : ev.srcLon;
+        const toLat = isExfil ? ev.exfilLat : ev.dstLat;
+        const toLon = isExfil ? ev.exfilLon : ev.dstLon;
+        if (Number.isFinite(fromLat) && Number.isFinite(toLat)) {
+          const adjDstLon = shortestDstLon(fromLon, toLon);
+          const col = VECTOR_COLORS[ev.vector] || '#009bde';
+          for (let t = tv.minTile; t <= tv.maxTile; t++) {
+            const baseX = tv.originX + t * m.worldW;
+            const p0 = toXY(baseX, fromLat, fromLon);
+            const p2 = toXY(baseX, toLat, adjDstLon);
+            if (Math.max(p0.x, p2.x) < -120 || Math.min(p0.x, p2.x) > m.w + 120) continue;
 
-          const mx = (p0.x + p2.x) * 0.5;
-          const dist = Math.hypot(p2.x - p0.x, p2.y - p0.y);
-          const my = (p0.y + p2.y) * 0.5 - clamp(dist * 0.24, 18, 125);
+            const mx = (p0.x + p2.x) * 0.5;
+            const dist = Math.hypot(p2.x - p0.x, p2.y - p0.y);
+            const my = (p0.y + p2.y) * 0.5 - clamp(dist * 0.24, 18, 125);
 
-          ctx.save();
-          ctx.strokeStyle = col;
-          ctx.lineWidth = 2.5;
-          ctx.beginPath();
-          ctx.moveTo(p0.x, p0.y);
-          ctx.quadraticCurveTo(mx, my, p2.x, p2.y);
-          ctx.stroke();
+            ctx.save();
+            ctx.strokeStyle = col;
+            ctx.lineWidth = isExfil ? 2.9 : 2.5;
+            ctx.beginPath();
+            ctx.moveTo(p0.x, p0.y);
+            ctx.quadraticCurveTo(mx, my, p2.x, p2.y);
+            ctx.stroke();
 
-          ctx.fillStyle = col;
-          ctx.beginPath();
-          ctx.arc(p0.x, p0.y, 4.5, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.strokeStyle = '#ffffff';
-          ctx.lineWidth = 1.5;
-          ctx.stroke();
-          ctx.restore();
+            ctx.fillStyle = col;
+            ctx.beginPath();
+            ctx.arc(isExfil ? p2.x : p0.x, isExfil ? p2.y : p0.y, 4.8, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 1.5;
+            ctx.stroke();
+            if (isExfil) {
+              ctx.fillStyle = '#fde047';
+              ctx.font = '700 10.5px -apple-system, BlinkMacSystemFont, sans-serif';
+              ctx.fillText('C2 EXFIL' + (ev.exfilCountryCode ? ' [' + ev.exfilCountryCode + ']' : ''), p2.x + 8, p2.y - 6);
+            }
+            ctx.restore();
+          }
         }
       }
 

@@ -245,6 +245,7 @@
         mobileBtnReplayPlay: $('mobile-btn-replay-play'),
         mobileBtnReplaySpeed: $('mobile-btn-replay-speed'),
         mobileReplayScrubber: $('mobile-replay-scrubber'),
+        mobileReplayCanaryTicks: $('mobile-replay-canary-ticks'),
         mobileReplayTimeLabel: $('mobile-replay-time-label'),
 
         mobileBtnSurfaceMode: $('mobile-btn-surface-mode'),
@@ -294,6 +295,7 @@
         btnReplayPlay: $('btn-replay-play'),
         btnReplaySpeed: $('btn-replay-speed'),
         replayScrubber: $('replay-scrubber'),
+        replayCanaryTicks: $('replay-canary-ticks'),
         replayTimeLabel: $('replay-time-label')
       };
     }
@@ -411,8 +413,40 @@
       // Store newest-first for SIEM feed while keeping real chronological order intact
       const newestFirst = events.slice().reverse();
       this.state.events = newestFirst.slice(0, MAX_FEED_ITEMS);
+      this._renderReplayCanaryTicks(events);
       this._scheduleFeedRender();
       this._renderAnalytics();
+    }
+
+    _renderReplayCanaryTicks(events) {
+      const list = Array.isArray(events) ? events : [];
+      const containers = [this.dom.replayCanaryTicks, this.dom.mobileReplayCanaryTicks].filter(Boolean);
+      if (!containers.length) return;
+      if (list.length < 2) {
+        containers.forEach((c) => { c.innerHTML = ''; });
+        return;
+      }
+      const minTs = list[0].ts;
+      const maxTs = Math.max(list[list.length - 1].ts, minTs + 1000);
+      const span = Math.max(1, maxTs - minTs);
+      const canaries = list.filter((e) => e && e.isCanaryExfil);
+      if (!canaries.length) {
+        containers.forEach((c) => { c.innerHTML = ''; });
+        return;
+      }
+      const html = canaries.map((ev) => {
+        const frac = Math.max(0.005, Math.min(0.995, (ev.ts - minTs) / span));
+        const pct = (frac * 100).toFixed(2);
+        const sShort = (ev.dstSensorName || 'Honeypot').replace(/\s*\([^)]*\)/g, '');
+        const c2Target = [ev.exfilIp || 'C2', ev.exfilCountryCode || ev.exfilCountry].filter(Boolean).join(' · ');
+        const tip = 'Canary Exfil (' + formatTimeShort(ev.ts) + ') · ' + sShort + ' -> ' + c2Target;
+        return (
+          '<button type="button" class="canary-tick-pin" style="left:' + pct + '%" ' +
+            'data-seek-frac="' + frac.toFixed(5) + '" data-event-id="' + escapeHtml(ev.id) + '" ' +
+            'title="' + escapeHtml(tip) + '" aria-label="' + escapeHtml(tip) + '"></button>'
+        );
+      }).join('');
+      containers.forEach((c) => { c.innerHTML = html; });
     }
 
     _handleEvent(ev, meta) {
@@ -466,7 +500,7 @@
        Analytics, Sparkline & Left Intel Rail Rendering
        ======================================================================== */
     _computeClientRollup(events) {
-      const vectorCounts = { ssh: 0, l7: 0, udp: 0, remote: 0, scan: 0 };
+      const vectorCounts = { canary: 0, ssh: 0, l7: 0, udp: 0, remote: 0, scan: 0 };
       const countries = new Map();
       const asns = new Map();
       const ports = new Map();
@@ -610,8 +644,9 @@
       const vc = (useServer && stats.vectorCounts && Object.values(stats.vectorCounts).some((n) => n > 0))
         ? stats.vectorCounts
         : clientRollup.vectorCounts;
-      const totalVec = (vc.ssh || 0) + (vc.l7 || 0) + (vc.udp || 0) + (vc.remote || 0) + (vc.scan || 0);
-      const countMap = { all: totalVec || stats.totalAttacks || 0, ssh: vc.ssh || 0, l7: vc.l7 || 0, udp: vc.udp || 0, remote: vc.remote || 0, scan: vc.scan || 0 };
+      const canaryCnt = vc.canary || clientRollup.vectorCounts.canary || tripwiresNum || 0;
+      const totalVec = canaryCnt + (vc.ssh || 0) + (vc.l7 || 0) + (vc.udp || 0) + (vc.remote || 0) + (vc.scan || 0);
+      const countMap = { all: totalVec || stats.totalAttacks || 0, canary: canaryCnt, ssh: vc.ssh || 0, l7: vc.l7 || 0, udp: vc.udp || 0, remote: vc.remote || 0, scan: vc.scan || 0 };
 
       this.dom.vectorFilterList.querySelectorAll('[data-count-for]').forEach((el) => {
         const key = el.getAttribute('data-count-for');
@@ -913,14 +948,19 @@
         const asnText = ev.srcOrg || (ev.srcAsn ? 'AS' + ev.srcAsn : ev.srcCountry || 'Unknown');
         const scanTag = ev.isScanner
           ? '<span class="tag-scanner" title="' + escapeHtml(ev.scannerName || 'Scanner') + '">SCANNER</span>'
-          : '';
+          : (ev.isCanaryExfil ? '<span class="tag-canary" title="Stolen honeypot credential canary redeemed by external C2">C2 EXFIL</span>' : '');
         const isHello = typeof ev.sample === 'string' && ev.sample.startsWith('[HELLO]');
         const helloLine = isHello
           ? '<div class="sr-hello">👋 ' + escapeHtml(ev.sample.slice(7).trim()) + '</div>'
           : '';
+        const sensorShort = (ev.dstSensorName || 'Honeypot').replace(/\s*\([^)]*\)/g, '');
+        const exfilC2Label = [ev.exfilIp || 'C2', ev.exfilCountryCode || ev.exfilCountry, ev.exfilAsn].filter(Boolean).join(' · ');
+        const exfilLine = ev.isCanaryExfil
+          ? '<div class="sr-exfil-route mono">' + escapeHtml(sensorShort + ' -> C2 ' + exfilC2Label) + '</div>'
+          : '';
 
         parts.push(
-          '<button class="siem-row vec-' + escapeHtml(ev.vector) + (isSel ? ' selected' : '') + (isHello ? ' is-hello' : '') + '" data-event-id="' + escapeHtml(ev.id) + '">' +
+          '<button class="siem-row vec-' + escapeHtml(ev.vector) + (isSel ? ' selected' : '') + (isHello ? ' is-hello' : '') + (ev.isCanaryExfil ? ' is-canary-exfil' : '') + '" data-event-id="' + escapeHtml(ev.id) + '">' +
             '<div class="sr-top">' +
               '<span class="sr-vec vec-' + escapeHtml(ev.vector) + '">' + escapeHtml(isHello ? 'Visitor Ping' : ev.vectorLabel) + '</span>' +
               '<span class="sr-time mono">' + escapeHtml(formatTimeShort(ev.ts)) + '</span>' +
@@ -929,6 +969,7 @@
               '<span class="sr-ip mono">' + ccHtml + escapeHtml(ev.srcIp) + '</span>' +
               '<span class="sr-port mono">' + escapeHtml(portText) + '</span>' +
             '</div>' +
+            exfilLine +
             helloLine +
             '<div class="sr-bot">' +
               '<span class="sr-asn">' + escapeHtml(asnText) + '</span>' +
@@ -960,23 +1001,32 @@
       const vecColor = global.EarthRenderer.VECTOR_COLORS[ev.vector] || '#009bde';
       this.dom.inspVectorBadge.textContent = ev.vectorLabel;
       this.dom.inspVectorBadge.style.background = vecColor;
+      this.dom.inspVectorBadge.style.color = ev.vector === 'canary' ? '#0f172a' : '#ffffff';
       this.dom.inspTime.textContent = ev.isoTime.replace('T', ' ').slice(0, 19) + 'Z';
-      this.dom.inspSrcIp.textContent = ev.srcIp;
+      this.dom.inspSrcIp.textContent = ev.isCanaryExfil && ev.exfilIp
+        ? (ev.srcIp + ' -> ' + ev.exfilIp)
+        : ev.srcIp;
 
       const originParts = [ev.srcCity, ev.srcCountry].filter(Boolean);
       const originStr = originParts.join(', ') + (ev.srcCountryCode ? ' (' + ev.srcCountryCode + ')' : '');
-      this.dom.inspOrigin.textContent = originStr || 'Unknown';
+      const exfilDestStr = ev.isCanaryExfil && (ev.exfilCountry || ev.exfilCountryCode)
+        ? (' -> C2 ' + (ev.exfilCountry || ev.exfilCountryCode))
+        : '';
+      this.dom.inspOrigin.textContent = (originStr || 'Unknown') + exfilDestStr;
 
-      const asnPrefix = ev.srcAsn ? ('AS' + String(ev.srcAsn).replace(/^AS/i, '') + ' · ') : '';
-      this.dom.inspAsn.textContent = (asnPrefix + (ev.srcOrg || '')).replace(/\s*·\s*$/, '') || 'Unknown ASN';
+      const asnSource = ev.isCanaryExfil && (ev.exfilAsn || ev.exfilOrg)
+        ? { asn: ev.exfilAsn, org: ev.exfilOrg ? ('C2: ' + ev.exfilOrg) : '' }
+        : { asn: ev.srcAsn, org: ev.srcOrg };
+      const asnPrefix = asnSource.asn ? ('AS' + String(asnSource.asn).replace(/^AS/i, '') + ' · ') : '';
+      this.dom.inspAsn.textContent = (asnPrefix + (asnSource.org || '')).replace(/\s*·\s*$/, '') || 'Unknown ASN';
 
       this.dom.inspSensor.textContent = ev.dstSensorName + (ev.dstRegion ? ' (' + ev.dstRegion + ')' : '');
       this.dom.inspProtoPort.textContent = ev.protocol + (ev.dstPort ? ' / :' + ev.dstPort : '');
       this.dom.inspMitre.textContent = ev.mitreId + (ev.mitreName ? ' · ' + ev.mitreName : '');
       this.dom.inspVolume.textContent = formatCompact(ev.packets) + ' pkt / ' + formatBytes(ev.bytes);
-      this.dom.inspScanner.textContent = ev.isScanner
-        ? ('Scanner: ' + (ev.scannerName || 'Research'))
-        : 'Unclassified / Threat';
+      this.dom.inspScanner.textContent = ev.isCanaryExfil
+        ? (ev.crossIp ? 'Cross-IP Canary Exfil' : 'Canary Redemption')
+        : (ev.isScanner ? ('Scanner: ' + (ev.scannerName || 'Research')) : 'Unclassified / Threat');
 
       if (ev.payload && ev.payload.trim()) {
         this.dom.inspPayloadWrap.classList.remove('hidden');
@@ -1081,10 +1131,19 @@
       } else if (hit.kind === 'event' && hit.event) {
         const e = hit.event;
         const col = global.EarthRenderer.VECTOR_COLORS[e.vector] || '#009bde';
-        tt.innerHTML =
-          '<div class="tt-title"><span class="v-dot" style="background:' + col + '"></span>' + escapeHtml(e.vectorLabel) + '</div>' +
-          '<div class="tt-meta mono">' + escapeHtml(e.srcIp) + (e.dstPort ? ' → :' + escapeHtml(e.dstPort) : '') + '</div>' +
-          '<div class="tt-meta">' + escapeHtml([e.srcCity, e.srcCountry].filter(Boolean).join(', ') || 'Unknown') + ' · ' + escapeHtml(e.mitreId) + '</div>';
+        if (e.isCanaryExfil) {
+          const sShort = (e.dstSensorName || 'Honeypot').replace(/\s*\([^)]*\)/g, '');
+          const c2Desc = [e.exfilIp || 'C2', e.exfilCountry || e.exfilCountryCode, e.exfilAsn].filter(Boolean).join(' · ');
+          tt.innerHTML =
+            '<div class="tt-title"><span class="v-dot" style="background:' + col + '"></span>Canary Exfil &rarr; C2</div>' +
+            '<div class="tt-meta mono">' + escapeHtml(sShort + ' -> ' + c2Desc) + '</div>' +
+            '<div class="tt-meta">Harvester ' + escapeHtml(e.srcIp) + ' · ' + escapeHtml(e.mitreId) + '</div>';
+        } else {
+          tt.innerHTML =
+            '<div class="tt-title"><span class="v-dot" style="background:' + col + '"></span>' + escapeHtml(e.vectorLabel) + '</div>' +
+            '<div class="tt-meta mono">' + escapeHtml(e.srcIp) + (e.dstPort ? ' → :' + escapeHtml(e.dstPort) : '') + '</div>' +
+            '<div class="tt-meta">' + escapeHtml([e.srcCity, e.srcCountry].filter(Boolean).join(', ') || 'Unknown') + ' · ' + escapeHtml(e.mitreId) + '</div>';
+        }
       } else {
         tt.classList.add('hidden');
         return;
@@ -1570,6 +1629,36 @@
         this.dom.mobileReplayScrubber.addEventListener('input', handleScrubInput);
       }
 
+      const handleCanaryTickClick = (e) => {
+        const pin = e.target.closest('.canary-tick-pin');
+        if (!pin) return;
+        e.preventDefault();
+        e.stopPropagation();
+        const frac = Number(pin.getAttribute('data-seek-frac') || 0);
+        const evId = pin.getAttribute('data-event-id');
+        const focusCanary = () => {
+          if (this.siem) this.siem.seekReplay(frac);
+          const found = (this.siem && this.siem.replayEvents.find((x) => x.id === evId)) ||
+            this.state.events.find((x) => x.id === evId);
+          if (found) {
+            if (this.renderer) this.renderer.spawnAttack(found);
+            this._selectEvent(found, true);
+          }
+        };
+        if (this.state.playbackMode === 'live') {
+          setPlaybackUi('replay24h');
+          setTimeout(focusCanary, 280);
+        } else {
+          focusCanary();
+        }
+      };
+      if (this.dom.replayCanaryTicks) {
+        this.dom.replayCanaryTicks.addEventListener('click', handleCanaryTickClick);
+      }
+      if (this.dom.mobileReplayCanaryTicks) {
+        this.dom.mobileReplayCanaryTicks.addEventListener('click', handleCanaryTickClick);
+      }
+
       // Keyboard Shortcuts
       document.addEventListener('keydown', (e) => {
         if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
@@ -1744,10 +1833,10 @@
           const matches = Array.isArray(ov.exact_ip_matches_30d) ? ov.exact_ip_matches_30d : [];
           if (matches.length > 0) {
             ipWrapEl.innerHTML =
-              '<table class="cmp-table"><thead><tr><th>IP</th><th><span class="cmp-tag cmp-tag-hp">HP</span> Hits (30d)</th><th>Country</th><th><span class="cmp-tag cmp-tag-oa">OA</span> Tools</th><th>ASN / Org</th></tr></thead><tbody>' +
+              '<table class="cmp-table"><thead><tr><th>IP (Masked)</th><th><span class="cmp-tag cmp-tag-hp">HP</span> Hits (30d)</th><th>Country</th><th><span class="cmp-tag cmp-tag-oa">OA</span> Tools</th><th>ASN / Org</th></tr></thead><tbody>' +
               matches.map((m) =>
                 '<tr>' +
-                  '<td class="mono"><a class="cmp-link" href="' + escapeHtml(m.host_url) + '" target="_blank" rel="noopener noreferrer">' + escapeHtml(m.ip) + '</a></td>' +
+                  '<td class="mono">' + (m.host_url ? ('<a class="cmp-link" href="' + escapeHtml(m.host_url) + '" target="_blank" rel="noopener noreferrer">' + escapeHtml(m.ip) + '</a>') : escapeHtml(m.ip)) + '</td>' +
                   '<td class="mono cmp-val-hp">' + Number(m.honeypot_hits_30d).toLocaleString() + '</td>' +
                   '<td class="mono">' + escapeHtml(m.country) + '</td>' +
                   '<td class="mono cmp-val-oa">' + escapeHtml((m.tools || []).join(', ')) + '</td>' +

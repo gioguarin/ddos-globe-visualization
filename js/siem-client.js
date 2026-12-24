@@ -10,6 +10,7 @@
   'use strict';
 
   const VECTOR_META = {
+    canary: { label: 'Canary Exfil -> C2', short: 'Canary Exfil', mitreId: 'T1552.001', mitreName: 'Credentials In Files' },
     ssh: { label: 'SSH Brute Force', short: 'SSH', mitreId: 'T1110', mitreName: 'Brute Force' },
     l7: { label: 'L7 Web Exploit', short: 'L7 Web', mitreId: 'T1190', mitreName: 'Exploit Public-Facing App' },
     udp: { label: 'UDP Amp', short: 'UDP Amp', mitreId: 'T1498.002', mitreName: 'Reflection Amplification' },
@@ -71,6 +72,7 @@
 
   function classifyVector(rawVector, dstPort, protocol) {
     const s = String(rawVector || '').toLowerCase();
+    if (/canary|tripwire|exfil/.test(s)) return 'canary';
     if (/ssh|cowrie|brute/.test(s)) return 'ssh';
     if (/l7|http|https|web|sqli|xss|rce|waf|api|nginx|exploit|app/.test(s)) return 'l7';
     if (/udp|amp|dns_amp|ntp|memcached|ssdp|chargen|volumetric|flood/.test(s)) return 'udp';
@@ -151,7 +153,7 @@
         const gain = this.ctx.createGain();
 
         // Deep subtle sine pulse routed through low-pass filter (no arcade buzz)
-        const baseFreq = vector === 'udp' ? 155 : (vector === 'l7' ? 215 : 185);
+        const baseFreq = vector === 'canary' ? 285 : (vector === 'udp' ? 155 : (vector === 'l7' ? 215 : 185));
         osc.type = 'sine';
         osc.frequency.setValueAtTime(baseFreq, t);
         osc.frequency.exponentialRampToValueAtTime(baseFreq * 0.72, t + 0.036);
@@ -224,7 +226,7 @@
       await this.fetchSensors();
       await Promise.all([
         this.fetchStats(24),
-        this.fetchInitialReplay(24, 300)
+        this.fetchInitialReplay(24, 450)
       ]);
 
       this._connectWebSocket();
@@ -278,7 +280,7 @@
 
     async fetchInitialReplay(hours, limit) {
       try {
-        const data = await this._fetchJson('/api/replay?hours=' + (hours || 24) + '&limit=' + (limit || 300));
+        const data = await this._fetchJson('/api/replay?hours=' + (hours || 24) + '&limit=' + (limit || 450));
         const rawList = Array.isArray(data) ? data : (data.events || data.attacks || data.items || data.data || []);
         const normalized = rawList
           .map((e, idx) => this.normalizeEvent(e, idx))
@@ -455,7 +457,7 @@
       const hours = newMode === 'replay1h' ? 1 : 24;
       let events = [];
       try {
-        const data = await this._fetchJson('/api/replay?hours=' + hours + '&limit=300');
+        const data = await this._fetchJson('/api/replay?hours=' + hours + '&limit=450');
         const rawList = Array.isArray(data) ? data : (data.events || data.attacks || data.items || data.data || []);
         events = rawList.map((e, idx) => this.normalizeEvent(e, idx)).filter(Boolean).sort((a, b) => a.ts - b.ts);
       } catch (_) {
@@ -542,8 +544,8 @@
           this.replayEvents[this.replayCursorIdx].ts <= this.replayCurrentTs
         ) {
           const ev = this.replayEvents[this.replayCursorIdx++];
-          // Cap per-frame emit burst to keep animations silky smooth at 20x
-          if (emitted < 5) {
+          // Cap per-frame emit burst to keep animations silky smooth at 20x, while never dropping Canary Exfil tripwires
+          if (emitted < 5 || ev.isCanaryExfil) {
             this.audio.tick(ev.vector);
             this.onEvent(ev, { source: 'replay', silent: false });
           }
@@ -632,7 +634,8 @@
       const protocol = String(raw.protocol ?? raw.proto ?? (dstPort === 53 || dstPort === 123 ? 'UDP' : 'TCP')).toUpperCase();
 
       const rawVector = raw.vector ?? raw.attack_type ?? raw.category ?? raw.type ?? raw.event_type ?? '';
-      const vector = classifyVector(rawVector, dstPort, protocol);
+      const isCanaryExfil = Boolean(raw.is_canary_exfil || raw.isCanaryExfil || String(rawVector).toLowerCase() === 'canary');
+      const vector = isCanaryExfil ? 'canary' : classifyVector(rawVector, dstPort, protocol);
       const meta = VECTOR_META[vector] || VECTOR_META.scan;
 
       const srcLat = toNum(raw.src_lat ?? raw.source_lat ?? raw.sourceLat ?? raw.lat ?? srcObj.lat ?? (raw.geo && raw.geo.lat));
@@ -666,8 +669,12 @@
       const mitreId = String(raw.mitre_id ?? raw.mitre_technique_id ?? (raw.mitre && raw.mitre.id) ?? meta.mitreId);
       const mitreName = String(raw.mitre_name ?? raw.mitre_technique ?? (raw.mitre && raw.mitre.name) ?? meta.mitreName);
 
-      const payloadRaw = raw.payload ?? raw.payload_sample ?? raw.uri ?? raw.http_uri ?? raw.request ?? raw.command ?? raw.summary ?? '';
+      const sampleStr = typeof raw.sample === 'string' ? raw.sample.slice(0, 240) : '';
+      const payloadRaw = raw.payload ?? raw.payload_sample ?? raw.sample ?? raw.uri ?? raw.http_uri ?? raw.request ?? raw.command ?? raw.summary ?? '';
       const payload = typeof payloadRaw === 'string' ? payloadRaw.slice(0, 400) : JSON.stringify(payloadRaw).slice(0, 400);
+
+      const exfilLat = toNum(raw.exfil_lat ?? raw.exfilLat);
+      const exfilLon = toNum(raw.exfil_lon ?? raw.exfilLon);
 
       return {
         id: id,
@@ -682,7 +689,7 @@
         srcAsn: srcAsn,
         srcOrg: srcOrg,
         dstSensorId: dstSensorId || (matchedSensor ? matchedSensor.id : 'sensor'),
-        dstSensorName: String(raw.sensor_name ?? (matchedSensor ? matchedSensor.name : dstSensorId || 'Honeypot Sensor')),
+        dstSensorName: String(raw.sensor_name ?? raw.sensor_label ?? (matchedSensor ? matchedSensor.name : dstSensorId || 'Honeypot Sensor')),
         dstRegion: dstRegion || (matchedSensor ? matchedSensor.region : ''),
         dstLat: dstLat,
         dstLon: dstLon,
@@ -698,16 +705,26 @@
         bytes: Number(raw.bytes ?? raw.byte_count ?? 0) || 0,
         isScanner: scannerInfo.isScanner,
         scannerName: scannerInfo.scannerName,
+        sample: sampleStr,
         payload: payload,
-        severity: String(raw.severity || (vector === 'udp' || vector === 'l7' ? 'high' : 'medium'))
+        isCanaryExfil: isCanaryExfil,
+        crossIp: Boolean(raw.cross_ip || raw.crossIp),
+        exfilIp: raw.exfil_ip ? String(raw.exfil_ip) : (raw.exfilIp ? String(raw.exfilIp) : ''),
+        exfilLat: exfilLat,
+        exfilLon: exfilLon,
+        exfilCountry: String(raw.exfil_country ?? raw.exfilCountry ?? ''),
+        exfilCountryCode: String(raw.exfil_country_code ?? raw.exfilCountryCode ?? '').toUpperCase().slice(0, 3),
+        exfilAsn: String(raw.exfil_asn ?? raw.exfilAsn ?? ''),
+        exfilOrg: String(raw.exfil_org ?? raw.exfilOrg ?? ''),
+        severity: String(raw.severity || (isCanaryExfil ? 'critical' : (vector === 'udp' || vector === 'l7' ? 'high' : 'medium')))
       };
     }
 
     normalizeStats(raw) {
       if (!raw || typeof raw !== 'object') return null;
 
-      // Normalize vector counts into our 5 canonical buckets
-      const vectorCounts = { ssh: 0, l7: 0, udp: 0, remote: 0, scan: 0 };
+      // Normalize vector counts into canonical buckets (including Canary Exfil)
+      const vectorCounts = { canary: 0, ssh: 0, l7: 0, udp: 0, remote: 0, scan: 0 };
       const rawVecs = raw.by_vector || raw.vectors || raw.attack_types || raw.categories;
       if (Array.isArray(rawVecs)) {
         for (let i = 0; i < rawVecs.length; i++) {
@@ -793,6 +810,10 @@
         canaryTripwires: Number(aiRaw.canary_tripwires ?? 0) || 0,
         quarantinedPayloads: Number(aiRaw.quarantined_payloads ?? 0) || 0
       } : null;
+
+      if (aiTraps && aiTraps.canaryTripwires > 0 && !vectorCounts.canary) {
+        vectorCounts.canary = aiTraps.canaryTripwires;
+      }
 
       return {
         totalAttacks: totalAttacks,

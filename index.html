@@ -8,7 +8,7 @@
   <title>GIO GUARIN · LIVE THREAT SIEM — ddos.gioguarin.com</title>
   <meta name="description" content="Real-time SOCC Threat Intelligence Globe powered by live honeypot SIEM telemetry, 3D WebGL Earth rendering, and 24-hour attack replay.">
   <link rel="icon" type="image/svg+xml" href="favicon.svg?v=globe2">
-  <link rel="stylesheet" href="styles.css?v=mob4">
+  <link rel="stylesheet" href="styles.css?v=mob5">
   <script defer src="https://analytics.gioguarin.com/script.js" data-website-id="56935162-167c-4966-859d-94c6db9babc4" data-domains="ddos.gioguarin.com"></script>
 </head>
 <body>
@@ -209,7 +209,10 @@
             <div class="mobile-scrubber-row">
               <button type="button" id="mobile-btn-replay-play" class="mini-ctrl" title="Play / Pause replay" disabled>▶</button>
               <button type="button" id="mobile-btn-replay-speed" class="mini-ctrl mono" title="Cycle replay speed">5x</button>
-              <input type="range" id="mobile-replay-scrubber" min="0" max="1000" value="1000" step="1" aria-label="Replay timeline scrubber">
+              <div class="scrubber-track-box mobile-scrubber-track-box">
+                <input type="range" id="mobile-replay-scrubber" min="0" max="1000" value="1000" step="1" aria-label="Replay timeline scrubber">
+                <div id="mobile-replay-canary-ticks" class="scrubber-canary-ticks" aria-label="Canary exfiltration timeline markers"></div>
+              </div>
             </div>
           </section>
 
@@ -286,6 +289,10 @@
             <button class="vector-pill active" data-vector="all">
               <span class="vp-left"><span class="v-dot v-all"></span><span>All Vectors</span></span>
               <span class="vp-count mono" data-count-for="all">0</span>
+            </button>
+            <button class="vector-pill" data-vector="canary">
+              <span class="vp-left"><span class="v-dot v-canary"></span><span>Canary Exfil &rarr; C2</span></span>
+              <span class="vp-count mono" data-count-for="canary">0</span>
             </button>
             <button class="vector-pill" data-vector="ssh">
               <span class="vp-left"><span class="v-dot v-ssh"></span><span>SSH Brute Force</span></span>
@@ -486,12 +493,16 @@
         <button id="btn-replay-speed" class="mini-ctrl mono" title="Cycle replay speed">5x</button>
 
         <div class="scrubber-wrap">
-          <input type="range" id="replay-scrubber" min="0" max="1000" value="1000" step="1" aria-label="Replay timeline scrubber">
+          <div class="scrubber-track-box">
+            <input type="range" id="replay-scrubber" min="0" max="1000" value="1000" step="1" aria-label="Replay timeline scrubber">
+            <div id="replay-canary-ticks" class="scrubber-canary-ticks" aria-label="Canary exfiltration timeline markers"></div>
+          </div>
           <span id="replay-time-label" class="mono replay-time">LIVE</span>
         </div>
       </div>
 
       <div class="bottom-legend" aria-label="Attack vector legend">
+        <span class="leg-item leg-item-canary" title="Stolen honeypot credential canary redeemed by external C2"><i class="v-dot v-canary"></i>Canary Exfil</span>
         <span class="leg-item"><i class="v-dot v-ssh"></i>SSH</span>
         <span class="leg-item"><i class="v-dot v-l7"></i>L7</span>
         <span class="leg-item"><i class="v-dot v-udp"></i>UDP</span>
@@ -603,7 +614,7 @@
             <h3>Privacy &amp; Safety</h3>
             <ul>
               <li><strong>Strictly Passive &amp; Non-Reflective:</strong> Sensors observe unsolicited traffic safely without amplifying or reflecting packets back to third parties.</li>
-              <li><strong>Destination Masking:</strong> Public feeds publish regional sensor coordinates only and never expose origin or sensor IP addresses.</li>
+              <li><strong>Destination &amp; Source Masking:</strong> Public feeds mask source and C2 host octets (<code>/16</code> IPv4, <code>/32</code> IPv6), coarsen coordinates, scrub internal lure paths, and never expose sensor IP addresses.</li>
             </ul>
           </div>
         </div>
@@ -765,9 +776,9 @@
   <script src="vendor/topojson-client.min.js"></script>
 
   <!-- v2 Real-Data SOCC Threat Intelligence Modules -->
-  <script src="js/earth-renderer.js?v=mob3"></script>
-  <script src="js/siem-client.js?v=mob4"></script>
-  <script src="js/app.js?v=mob4"></script>
+  <script src="js/earth-renderer.js?v=mob5"></script>
+  <script src="js/siem-client.js?v=mob5"></script>
+  <script src="js/app.js?v=mob5"></script>
   <script src="js/animated-favicon.js?v=globe2"></script>
 </body>
 </html>
