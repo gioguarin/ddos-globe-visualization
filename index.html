@@ -587,82 +587,38 @@
 
       <div class="arch-body">
         <p class="arch-lead">
-          Every arc on this map represents <strong>real, live unauthorized internet traffic</strong> hitting dedicated Linode cloud sensors in real time — enriched with GeoIP, ASN, MITRE ATT&amp;CK tactics, and known-scanner classification, then streamed over WebSockets.
+          Every arc on this globe represents <strong>live, unscripted internet scan and attack traffic</strong> captured across six regional sensors in real time. Zero simulated events are shown.
         </p>
-
-        <div class="arch-flow" aria-label="Data pipeline flow">
-          <div class="arch-step">
-            <span class="arch-num mono">01</span>
-            <strong>Passive Linode Sensors</strong>
-            <span>Honeypot traps, SSH auth &amp; UFW firewall telemetry</span>
-          </div>
-          <span class="arch-arrow" aria-hidden="true">→</span>
-          <div class="arch-step">
-            <span class="arch-num mono">02</span>
-            <strong>SIEM Core &amp; Enrichment</strong>
-            <span>Bearer-auth ingest, SQLite WAL, GeoIP/ASN &amp; MITRE tagging</span>
-          </div>
-          <span class="arch-arrow" aria-hidden="true">→</span>
-          <div class="arch-step">
-            <span class="arch-num mono">03</span>
-            <strong>10 Hz WSS &amp; Replay API</strong>
-            <span>Batched WebSocket stream + 24h historical scrubber</span>
-          </div>
-          <span class="arch-arrow" aria-hidden="true">→</span>
-          <div class="arch-step">
-            <span class="arch-num mono">04</span>
-            <strong>WebGL Globe &amp; 2D Map</strong>
-            <span>Local Three.js + Natural Earth 110m vector rendering</span>
-          </div>
-        </div>
 
         <div class="arch-grid">
           <div class="arch-card">
-            <h3>Active Cloud Sensors</h3>
+            <h3>What You Are Seeing</h3>
             <ul>
-              <li><strong>Atlanta Passive Honeypot (<code>us-southeast</code>):</strong> Lightweight Python daemon listening on HTTP (<code>80, 8080</code>), Telnet (<code>23</code>), Alt-SSH (<code>2222</code>), SMB (<code>445</code>), RDP (<code>3389</code>), Redis (<code>6379</code>), MySQL (<code>3306</code>), plus strictly non-reflective UDP traps (<code>123</code> NTP, <code>1900</code> SSDP, <code>389</code> CLDAP, <code>161</code> SNMP, <code>11211</code> Memcached, <code>5353</code> mDNS).</li>
-              <li><strong>Edge Firewall Sensor (<code>us-southeast</code>):</strong> Tails live failed <code>sshd</code> brute-force probes and <code>UFW</code> kernel firewall blocks without exposing extra ports.</li>
+              <li><strong>Live Global Telemetry:</strong> Inbound probes, credential sweeps, and autonomous AI agent reconnaissance enriched with GeoIP, ASN, and MITRE ATT&amp;CK tactics.</li>
+              <li><strong>Scanner Filtering:</strong> Known internet research scanners (Shodan, Censys, Shadowserver, ONYPHE, BinaryEdge) are tagged automatically so you can toggle background noise off in one click.</li>
             </ul>
           </div>
 
           <div class="arch-card">
-            <h3>SIEM &amp; Enrichment Stack</h3>
+            <h3>Privacy &amp; Safety</h3>
             <ul>
-              <li><strong>Collector (<code>threat-siem</code>):</strong> Dockerized Node.js 22 service behind Caddy v2 with automatic HTTPS and <code>WSS</code> proxying.</li>
-              <li><strong>Storage &amp; Lookups:</strong> SQLite in WAL mode (30-day event retention) + 14-day local IP GeoIP/ASN cache with 2-second burst deduplication.</li>
-              <li><strong>Classification:</strong> Maps events to MITRE ATT&amp;CK (<code>T1110.001</code>, <code>T1190</code>, <code>T1498.002</code>, <code>T1046</code>, <code>T1021</code>) and flags known research scanners (Shodan, Censys, Shadowserver, ONYPHE, etc.) for one-click filtering.</li>
-            </ul>
-          </div>
-
-          <div class="arch-card">
-            <h3>Safety &amp; Privacy Guardrails</h3>
-            <ul>
-              <li><strong>Zero Reflection Risk:</strong> All UDP amplification traps are strictly passive receive-only listeners — zero outbound response packets are ever sent.</li>
-              <li><strong>Destination Masking:</strong> Public API and WebSocket frames mask exact sensor IPs and publish regional coordinates only.</li>
-            </ul>
-          </div>
-
-          <div class="arch-card">
-            <h3>Visualization Engine</h3>
-            <ul>
-              <li><strong>Zero External CDNs:</strong> Three.js, TopoJSON Client, and Natural Earth <code>countries-110m.json</code> are bundled locally.</li>
-              <li><strong>Real-Time Solar Cycle &amp; Infinite 2D:</strong> Live astronomical day/night terminator synced to UTC, tangent-aligned surface ripples, 120-slot arc pool, and infinite horizontal pan + cursor zoom in 2D mode.</li>
+              <li><strong>Strictly Passive &amp; Non-Reflective:</strong> Sensors observe unsolicited traffic safely without amplifying or reflecting packets back to third parties.</li>
+              <li><strong>Destination Masking:</strong> Public feeds publish regional sensor coordinates only and never expose origin or sensor IP addresses.</li>
             </ul>
           </div>
         </div>
 
         <div class="arch-card">
-          <h3>Third-Party Telemetry &amp; Planned Comparison Tab</h3>
-          <ul>
-            <li><strong>First-Party + Third-Party Context:</strong> Alongside live first-party honeypot captures running across my dedicated cloud sensors, this platform is expanding to ingest third-party open-internet telemetry for a dedicated <strong>Honeypot vs. Third-Party Comparison</strong> tab.</li>
-            <li><strong>Attribution &amp; License:</strong> Open-internet autonomous offensive AI telemetry is credited to <a href="https://www.offensive.agency/about" target="_blank" rel="noopener noreferrer" style="color: var(--accent-primary);">offensive.agency</a> (data gathered in cooperation with ONYPHE, licensed under <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer" style="color: var(--accent-primary);">CC BY 4.0</a>), complementing existing scanner classification (Shodan, Censys, Shadowserver, ONYPHE).</li>
-          </ul>
+          <h3>Open-Internet AI Telemetry Credit</h3>
+          <p class="arch-lead" style="margin:0; font-size:12.5px;">
+            External autonomous offensive AI comparison data is credited to <a href="https://www.offensive.agency/about" target="_blank" rel="noopener noreferrer" style="color: var(--accent-primary);">offensive.agency</a> (in cooperation with ONYPHE, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer" style="color: var(--accent-primary);">CC BY 4.0</a>).
+          </p>
         </div>
 
         <div class="arch-card arch-ping-box">
-          <h3>Try It Live · Send a Hello Header via CNCF Spin Wasm Edge</h3>
+          <h3>Try It Live · Send a Hello Arc</h3>
           <p class="arch-lead" style="margin-bottom:8px;">
-            Want to watch your own live arc cross the globe? Send a harmless single HTTPS request with the <code>X-Hello-Gio</code> header to our capability-sandboxed <strong>CNCF Spin WebAssembly</strong> edge relay (zero sensor IPs exposed, protected by a <strong>48-character limit</strong>, <strong>profanity/link censor guard</strong>, and <strong>15s per-IP KV cooldown</strong>):
+            Send a single HTTPS request with the <code>X-Hello-Gio</code> header to light up your own cyan arc on the globe (48-char limit, profanity/link guard, 15s cooldown):
           </p>
           <pre class="arch-cmd mono">curl -H "X-Hello-Gio: Hey Gio, I'm Alex from Austin!" https://ddos.gioguarin.com/api/hello/eu</pre>
           <div class="arch-targets mono">
@@ -673,7 +629,6 @@
             <span><strong>Singapore:</strong> /api/hello/sg</span>
             <span><strong>Tokyo:</strong> /api/hello/jp</span>
           </div>
-          <p class="arch-note">Authorized scope: single harmless HTTPS hello pings only; all regional sensor IPs remain masked behind the edge gateway.</p>
         </div>
       </div>
     </div>
