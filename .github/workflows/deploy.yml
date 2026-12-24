@@ -63,7 +63,7 @@ jobs:
               -o StrictHostKeyChecking=yes \
               -o UserKnownHostsFile="${RUNNER_TEMP}/known_hosts" \
               "${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}" \
-              "sync-static ddos-globe"
+              "sync-static ddos-globe CHG-${{ github.run_number }}-${GITHUB_SHA::7} ci_passed"
 
       - name: Verify live DDoS Globe page
         run: curl -fsS https://ddos.gioguarin.com/ | grep -q "56935162-167c-4966-859d-94c6db9babc4"
