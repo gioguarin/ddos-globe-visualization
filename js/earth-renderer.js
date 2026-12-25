@@ -2057,6 +2057,22 @@
         if (sHit.length > 0) {
           return { kind: 'santa', santa: this.santaSnap };
         }
+        // Forgiving screen-space tap target on mobile touch screens
+        if (isTouch) {
+          const w = Math.max(1, this.stageEl.clientWidth);
+          const h = Math.max(1, this.stageEl.clientHeight);
+          const camDir = this.camera.position.clone().normalize();
+          const worldPos = new THREE.Vector3();
+          this.santaVis.hitSphere.getWorldPosition(worldPos);
+          if (worldPos.clone().normalize().dot(camDir) > 0.08) {
+            const proj = worldPos.project(this.camera);
+            const sx = (proj.x * 0.5 + 0.5) * w;
+            const sy = (-proj.y * 0.5 + 0.5) * h;
+            if (Math.hypot(this.pointerClient.x - sx, this.pointerClient.y - sy) < 32) {
+              return { kind: 'santa', santa: this.santaSnap };
+            }
+          }
+        }
       }
 
       // 1. Check sensor beacons first
@@ -2258,8 +2274,14 @@
       const sleighArcLen = vis.rail.stopFloatToArcLen(snap.stopFloat || 0);
       vis.sleighArcLen = sleighArcLen;
 
+      // Normalize camera distance by portrait aspect factor so mobile closeups match desktop framing & label fade
+      const sw = Math.max(1, (this.stageEl && this.stageEl.clientWidth) || 1024);
+      const sh = Math.max(1, (this.stageEl && this.stageEl.clientHeight) || 768);
+      const aspectScale = (sw / sh) < 1 ? (1 / Math.max(0.75, sw / sh)) : 1;
+      const effectiveDist = this.camState.distance / aspectScale;
+
       // Adaptive model scale: clearly visible from full-globe view (520), detailed & crisp in sleigh closeup (220..275)
-      const modelScale = clamp((this.camState.distance - 192) / 64, 0.50, 1.55);
+      const modelScale = clamp((effectiveDist - 192) / 64, 0.50, 1.55);
 
       // Animate & orient the 3D Santa sleigh + 8 galloping reindeer + Rudolph convoy along the spline
       const pose = global.SantaSleighModel.updateConvoy3D(
@@ -2297,7 +2319,7 @@
         vis.focusLat = pose.focusLat;
         vis.focusLon = pose.focusLon;
 
-        const tagOpacity = clamp((this.camState.distance - 285) / 55, 0, 0.96);
+        const tagOpacity = clamp((effectiveDist - 295) / 55, 0, 0.96);
         vis.tagSprite.visible = tagOpacity > 0.02;
         if (vis.tagSprite.visible) {
           const tagScale = 15.0 * modelScale;

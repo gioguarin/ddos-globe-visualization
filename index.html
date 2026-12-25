@@ -8,7 +8,7 @@
   <title>GIO GUARIN · LIVE THREAT SIEM — ddos.gioguarin.com</title>
   <meta name="description" content="Real-time SOCC Threat Intelligence Globe powered by live honeypot SIEM telemetry, 3D WebGL Earth rendering, and 24-hour attack replay.">
   <link rel="icon" type="image/svg+xml" href="favicon.svg?v=globe2">
-  <link rel="stylesheet" href="styles.css?v=santa2">
+  <link rel="stylesheet" href="styles.css?v=santa4">
   <script defer src="https://analytics.gioguarin.com/script.js" data-website-id="56935162-167c-4966-859d-94c6db9babc4" data-domains="ddos.gioguarin.com"></script>
 </head>
 <body>
@@ -381,18 +381,19 @@
       <canvas id="globe-canvas"></canvas>
       <canvas id="map2d-canvas" class="hidden"></canvas>
 
-      <!-- SANTA1 // NORAD-Track Tactical Flight Telemetry HUD -->
-      <section id="santa-hud-card" class="santa-hud-card hidden" aria-label="SANTA1 Live Flight Telemetry">
+      <!-- SANTA1 // NORAD-Track Tactical Flight Telemetry HUD (starts minimized) -->
+      <section id="santa-hud-card" class="santa-hud-card is-collapsed hidden" aria-label="SANTA1 Live Flight Telemetry">
         <div class="santa-hud-head">
-          <div class="santa-hud-brand">
+          <button type="button" id="btn-santa-brand-toggle" class="santa-hud-brand santa-brand-btn" title="Expand or minimize SANTA1 flight telemetry" aria-expanded="false">
             <span class="santa-live-dot" id="santa-hud-dot" aria-hidden="true"></span>
             <span class="santa-callsign mono">SANTA1</span>
-            <span class="santa-phase-badge mono" id="santa-phase-badge">IN FLIGHT</span>
-          </div>
+            <span class="santa-mini-dest" id="santa-mini-dest">LIVE</span>
+            <span class="santa-phase-badge mono" id="santa-phase-badge">EN ROUTE</span>
+          </button>
           <div class="santa-hud-actions">
-            <button type="button" id="btn-santa-locate" class="santa-mini-btn" title="Center camera on SANTA1">Locate</button>
+            <button type="button" id="btn-santa-locate" class="santa-mini-btn santa-locate-btn" title="Center camera on SANTA1">Locate</button>
             <button type="button" id="btn-santa-follow" class="santa-mini-btn" title="Lock camera to track SANTA1 continuously" aria-pressed="false">Follow</button>
-            <button type="button" id="btn-santa-collapse" class="santa-mini-btn santa-mini-icon" title="Minimize or expand SANTA1 telemetry card" aria-label="Minimize SANTA1 card">_</button>
+            <button type="button" id="btn-santa-collapse" class="santa-mini-btn santa-mini-icon" title="Expand SANTA1 telemetry card" aria-label="Expand SANTA1 card" aria-expanded="false">+</button>
             <button type="button" id="btn-santa-close" class="santa-mini-btn santa-mini-icon" title="Hide SANTA1 tracker overlay (N)" aria-label="Hide SANTA1 overlay">×</button>
           </div>
         </div>
@@ -847,9 +848,9 @@
   <!-- v2 Real-Data SOCC Threat Intelligence Modules -->
   <script src="js/santa-tracker.js?v=sleigh3"></script>
   <script src="js/santa-sleigh-model.js?v=sleigh3"></script>
-  <script src="js/earth-renderer.js?v=sleigh4"></script>
+  <script src="js/earth-renderer.js?v=santa4"></script>
   <script src="js/siem-client.js?v=mob6"></script>
-  <script src="js/app.js?v=sleigh2"></script>
+  <script src="js/app.js?v=santa4"></script>
   <script src="js/animated-favicon.js?v=globe2"></script>
 </body>
 </html>

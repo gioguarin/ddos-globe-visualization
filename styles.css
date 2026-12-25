@@ -3718,6 +3718,7 @@ html, body {
 
 .santa-hud-card.is-collapsed {
   width: auto;
+  border-radius: 999px;
 }
 
 .santa-hud-card.is-collapsed .santa-hud-body {
@@ -3736,6 +3737,7 @@ html, body {
 
 .santa-hud-card.is-collapsed .santa-hud-head {
   border-bottom: none;
+  padding: 5px 7px 5px 10px;
 }
 
 .santa-hud-brand {
@@ -3743,6 +3745,36 @@ html, body {
   align-items: center;
   gap: 6px;
   min-width: 0;
+}
+
+.santa-brand-btn {
+  background: none;
+  border: none;
+  padding: 0;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  text-align: left;
+}
+
+.santa-mini-dest {
+  display: none;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  max-width: 118px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.santa-hud-card.is-collapsed .santa-mini-dest {
+  display: inline-block;
+}
+
+.santa-hud-card.is-collapsed .santa-phase-badge,
+.santa-hud-card.is-collapsed .santa-locate-btn {
+  display: none;
 }
 
 .santa-live-dot {
@@ -3964,11 +3996,147 @@ html, body {
   text-overflow: ellipsis;
 }
 
-@media (max-width: 900px) {
+@media (max-width: 900px), (max-width: 1024px) and (max-height: 560px) {
+  #btn-santa-tracker {
+    height: 36px;
+    padding: 0 9px;
+    border-radius: 8px;
+    font-size: 11.5px;
+    flex-shrink: 0;
+    position: relative;
+  }
+
   .santa-hud-card {
-    top: 8px;
-    left: 8px;
-    width: 268px;
-    max-width: calc(100% - 16px);
+    top: 10px;
+    left: max(10px, env(safe-area-inset-left, 0px));
+    width: min(338px, calc(100% - 20px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)));
+    max-width: calc(100% - 20px);
+  }
+
+  .santa-hud-card.is-collapsed {
+    width: auto;
+    max-width: calc(100% - 20px);
+  }
+
+  .santa-hud-head {
+    gap: 6px;
+    padding: 6px 8px;
+  }
+
+  .santa-hud-card.is-collapsed .santa-hud-head {
+    padding: 4px 5px 4px 10px;
+    gap: 7px;
+  }
+
+  .santa-mini-btn {
+    height: 28px;
+    padding: 0 7px;
+    font-size: 10.5px;
+    border-radius: 7px;
+  }
+
+  .santa-hud-card.is-collapsed .santa-mini-btn {
+    padding: 0 9px;
+    border-radius: 999px;
+  }
+
+  .santa-mini-icon {
+    width: 26px;
+    padding: 0;
+    font-size: 13px;
+  }
+
+  /* Keep stage arc badge & sensor filter chip completely clear of SANTA1 HUD on mobile */
+  #santa-hud-card:not(.hidden) ~ .stage-badge {
+    top: auto;
+    bottom: 52px;
+    right: max(10px, env(safe-area-inset-right, 0px));
+  }
+
+  #app-shell.mobile-tab-map #santa-hud-card:not(.hidden) ~ .stage-sensor-chip:not(.hidden) {
+    top: 52px;
+    left: max(10px, env(safe-area-inset-left, 0px));
+  }
+}
+
+@media (max-width: 640px) {
+  #btn-santa-tracker {
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    gap: 0;
+  }
+
+  #btn-santa-tracker > span:last-child {
+    display: none;
+  }
+
+  #btn-santa-tracker .santa-btn-dot {
+    position: absolute;
+    top: 4px;
+    right: 4px;
+    width: 6px;
+    height: 6px;
+  }
+
+  .santa-mini-dest {
+    max-width: 96px;
+  }
+}
+
+@media (max-width: 430px) {
+  #top-bar {
+    padding-left: max(8px, env(safe-area-inset-left, 0px));
+    padding-right: max(8px, env(safe-area-inset-right, 0px));
+    gap: 5px;
+  }
+
+  .top-left {
+    gap: 5px;
+  }
+
+  .brand-mark {
+    width: 25px;
+    height: 25px;
+  }
+
+  .brand-title-short {
+    font-size: 11px;
+    letter-spacing: 0.02em;
+  }
+
+  #live-status-pill {
+    padding: 3px 5px;
+    gap: 4px;
+  }
+
+  .top-controls {
+    gap: 4px;
+  }
+
+  #btn-view-mode {
+    height: 32px;
+    min-width: 36px;
+    padding: 0 6px;
+    font-size: 11px;
+  }
+
+  #btn-theme,
+  #btn-santa-tracker,
+  #btn-compare-telemetry,
+  #btn-how-it-works {
+    width: 31px;
+    height: 32px;
+  }
+}
+
+@media (max-width: 1024px) and (max-height: 560px) {
+  #btn-santa-tracker {
+    height: 32px;
+  }
+
+  .santa-hud-body {
+    max-height: calc(100dvh - 120px);
+    overflow-y: auto;
   }
 }

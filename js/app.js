@@ -117,11 +117,11 @@
         serverStats: null,
         events: [],        // newest-first buffer for feed (real SIEM events only)
         selectedEvent: null,
-        mobileTab: window.innerHeight <= 560 ? 'map' : 'feed',
+        mobileTab: 'map',  // always open to an unobstructed Map Only view for visitors
         mobileSheetExpanded: false,
         santaEnabled: this._getInitialSantaEnabled(),
         santaFollow: false,
-        santaCollapsed: false,
+        santaCollapsed: true, // start SANTA1 HUD minimized as a compact pill
         santaForceReplay: this._hasSantaUrlForce()
       };
 
@@ -235,7 +235,9 @@
         toggleRightRail: $('toggle-right-rail'),
 
         santaHudCard: $('santa-hud-card'),
+        btnSantaBrandToggle: $('btn-santa-brand-toggle'),
         santaHudDot: $('santa-hud-dot'),
+        santaMiniDest: $('santa-mini-dest'),
         santaPhaseBadge: $('santa-phase-badge'),
         btnSantaLocate: $('btn-santa-locate'),
         btnSantaFollow: $('btn-santa-follow'),
@@ -1254,11 +1256,7 @@
     _handleStageSelect(hit) {
       if (!hit) return;
       if (hit.kind === 'santa' && hit.santa) {
-        if (this.state.santaCollapsed) {
-          this.state.santaCollapsed = false;
-          if (this.dom.santaHudCard) this.dom.santaHudCard.classList.remove('is-collapsed');
-          if (this.dom.btnSantaCollapse) this.dom.btnSantaCollapse.textContent = '_';
-        }
+        this._setSantaCollapsed(false);
         if (this.renderer) {
           this.renderer.focusOn(hit.santa.lat, hit.santa.lon, 244);
         }
@@ -1274,6 +1272,7 @@
        ======================================================================== */
     _initSantaTracker() {
       if (!global.SantaTracker) return;
+      this._setSantaCollapsed(this.state.santaCollapsed);
       this._applySantaEnabled(this.state.santaEnabled, false);
 
       const tickSanta = () => {
@@ -1327,6 +1326,25 @@
       }
     }
 
+    _setSantaCollapsed(collapsed) {
+      this.state.santaCollapsed = Boolean(collapsed);
+      if (this.dom.santaHudCard) {
+        this.dom.santaHudCard.classList.toggle('is-collapsed', this.state.santaCollapsed);
+      }
+      if (this.dom.btnSantaCollapse) {
+        this.dom.btnSantaCollapse.textContent = this.state.santaCollapsed ? '+' : '_';
+        const tip = this.state.santaCollapsed
+          ? 'Expand SANTA1 telemetry card'
+          : 'Minimize SANTA1 telemetry card';
+        this.dom.btnSantaCollapse.title = tip;
+        this.dom.btnSantaCollapse.setAttribute('aria-label', tip);
+        this.dom.btnSantaCollapse.setAttribute('aria-expanded', this.state.santaCollapsed ? 'false' : 'true');
+      }
+      if (this.dom.btnSantaBrandToggle) {
+        this.dom.btnSantaBrandToggle.setAttribute('aria-expanded', this.state.santaCollapsed ? 'false' : 'true');
+      }
+    }
+
     _formatDurationShort(totalSec) {
       const s = Math.max(0, Math.round(totalSec));
       const hrs = Math.floor(s / 3600);
@@ -1350,6 +1368,15 @@
           ? (snap.phaseLabel + ' · REPLAY')
           : snap.phaseLabel;
         this.dom.santaPhaseBadge.classList.toggle('is-delivering', isDelivering);
+      }
+      if (this.dom.santaMiniDest) {
+        if (snap.nextStop) {
+          this.dom.santaMiniDest.textContent = '-> ' + snap.nextStop.city;
+        } else if (snap.currentStop) {
+          this.dom.santaMiniDest.textContent = snap.currentStop.city;
+        } else {
+          this.dom.santaMiniDest.textContent = 'RTB';
+        }
       }
 
       if ((snap.phase === 'in_flight' || snap.phase === 'delivering') && snap.nextStop) {
@@ -1581,17 +1608,14 @@
           }
         });
       }
+      const toggleSantaCollapse = () => {
+        this._setSantaCollapsed(!this.state.santaCollapsed);
+      };
       if (this.dom.btnSantaCollapse) {
-        this.dom.btnSantaCollapse.addEventListener('click', () => {
-          this.state.santaCollapsed = !this.state.santaCollapsed;
-          if (this.dom.santaHudCard) {
-            this.dom.santaHudCard.classList.toggle('is-collapsed', this.state.santaCollapsed);
-          }
-          this.dom.btnSantaCollapse.textContent = this.state.santaCollapsed ? '+' : '_';
-          this.dom.btnSantaCollapse.title = this.state.santaCollapsed
-            ? 'Expand SANTA1 telemetry card'
-            : 'Minimize SANTA1 telemetry card';
-        });
+        this.dom.btnSantaCollapse.addEventListener('click', toggleSantaCollapse);
+      }
+      if (this.dom.btnSantaBrandToggle) {
+        this.dom.btnSantaBrandToggle.addEventListener('click', toggleSantaCollapse);
       }
       if (this.dom.btnSantaClose) {
         this.dom.btnSantaClose.addEventListener('click', () => {
