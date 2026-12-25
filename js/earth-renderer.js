@@ -141,6 +141,7 @@
       this.onHover = options.onHover || function () {};
       this.onSelect = options.onSelect || function () {};
       this.onActiveCountChange = options.onActiveCountChange || function () {};
+      this.onSantaFollowChange = options.onSantaFollowChange || function () {};
 
       this.theme = options.theme === 'light' ? 'light' : 'dark';
       this.mode = '3d'; // '3d' | '2d'
@@ -223,6 +224,12 @@
 
       this.raycaster = new THREE.Raycaster();
       this.hoverThrottleTs = 0;
+
+      // SANTA1 // NORAD-Track live 3D/2D flight layer state
+      this.santaEnabled = false;
+      this.santaFollow = false;
+      this.santaSnap = null;
+      this.santaVis = null;
     }
 
     async init() {
@@ -237,6 +244,7 @@
       this._loadHighResTextures();
       this._buildArcPool();
       this._buildSelectedOverlay();
+      this._buildSantaOverlay();
       this._bindEvents();
       this._observeResize();
       this._handleResize();
@@ -1001,6 +1009,175 @@
     }
 
     /**
+     * Build pre-allocated 3D SANTA1 // NORAD-Track laid-out global spline path,
+     * sculpted 3D Santa sleigh + 8 galloping reindeer + Rudolph red-nose lead,
+     * dynamic golden reins, stardust wake, and transponder callsign tag.
+     */
+    _buildSantaOverlay() {
+      if (!global.SantaTracker || !global.SantaSleighModel) return;
+
+      const group = new THREE.Group();
+      group.visible = false;
+      this.globeGroup.add(group);
+
+      const stops = global.SantaTracker.STOPS;
+      const modelApi = global.SantaSleighModel;
+      const rail = modelApi.createRouteRail(stops, latLonToVec3, GLOBE_RADIUS + 2.05);
+
+      // Precomputed 3D spline vertices for smooth ribbon-unspooling trail behind the sleigh
+      const pastVerts = new Float32Array((rail.totalSamples + 1) * 3);
+      for (let i = 0; i < rail.totalSamples; i++) {
+        const p = rail.points[i];
+        pastVerts[i * 3] = p.x;
+        pastVerts[i * 3 + 1] = p.y;
+        pastVerts[i * 3 + 2] = p.z;
+      }
+      const pastPosAttr = new THREE.BufferAttribute(pastVerts, 3);
+
+      // 1. Path-so-far crimson ribbon revealed continuously behind Santa's sleigh (zero upcoming path shown)
+      const pastGeom = new THREE.BufferGeometry();
+      pastGeom.setAttribute('position', pastPosAttr);
+      pastGeom.setDrawRange(0, 0);
+      const pastLine = new THREE.Line(
+        pastGeom,
+        new THREE.LineBasicMaterial({
+          color: 0xef4444,
+          transparent: true,
+          opacity: 0.86,
+          depthWrite: false
+        })
+      );
+      pastLine.frustumCulled = false;
+
+      // 2. Visited city pins only (revealed as Santa clears each stop; upcoming stops remain hidden)
+      const allStopVerts = new Float32Array(stops.length * 3);
+      const tmp = new THREE.Vector3();
+      for (let i = 0; i < stops.length; i++) {
+        latLonToVec3(stops[i].lat, stops[i].lon, GLOBE_RADIUS + 1.55, tmp);
+        allStopVerts[i * 3] = tmp.x;
+        allStopVerts[i * 3 + 1] = tmp.y;
+        allStopVerts[i * 3 + 2] = tmp.z;
+      }
+      const visitedStopsGeom = new THREE.BufferGeometry();
+      visitedStopsGeom.setAttribute('position', new THREE.BufferAttribute(allStopVerts, 3));
+      visitedStopsGeom.setDrawRange(0, 0);
+      const visitedStops = new THREE.Points(
+        visitedStopsGeom,
+        new THREE.PointsMaterial({
+          color: 0x38bdf8,
+          size: 4.5,
+          sizeAttenuation: false,
+          transparent: true,
+          opacity: 0.85,
+          depthWrite: false
+        })
+      );
+      visitedStops.frustumCulled = false;
+
+      // 3. Sculpted 3D Santa Sleigh + 8 Galloping Reindeer + Rudolph Red-Nose Convoy
+      const convoy = modelApi.createConvoy3D();
+
+      // 4. Compact floating callsign tag (`SANTA1`) when zoomed out
+      const tagCanvas = document.createElement('canvas');
+      tagCanvas.width = 256;
+      tagCanvas.height = 64;
+      const tctx = tagCanvas.getContext('2d');
+      tctx.clearRect(0, 0, 256, 64);
+      tctx.fillStyle = 'rgba(6, 16, 31, 0.88)';
+      tctx.strokeStyle = 'rgba(239, 68, 68, 0.88)';
+      tctx.lineWidth = 3;
+      tctx.beginPath();
+      if (tctx.roundRect) tctx.roundRect(14, 10, 228, 44, 11);
+      else tctx.rect(14, 10, 228, 44);
+      tctx.fill();
+      tctx.stroke();
+      tctx.fillStyle = '#ef4444';
+      tctx.beginPath();
+      tctx.arc(40, 32, 8, 0, Math.PI * 2);
+      tctx.fill();
+      tctx.fillStyle = '#f8fafc';
+      tctx.font = '800 24px ui-monospace, SFMono-Regular, Menlo, monospace';
+      tctx.textBaseline = 'middle';
+      tctx.fillText('SANTA1', 60, 33);
+
+      const tagTex = new THREE.CanvasTexture(tagCanvas);
+      const tagMat = new THREE.SpriteMaterial({
+        map: tagTex,
+        transparent: true,
+        depthTest: true,
+        depthWrite: false
+      });
+      const tagSprite = new THREE.Sprite(tagMat);
+      tagSprite.scale.set(16, 4, 1);
+
+      const hitSphere = new THREE.Mesh(
+        new THREE.SphereGeometry(9.5, 10, 10),
+        new THREE.MeshBasicMaterial({ visible: false })
+      );
+      hitSphere.userData = { kind: 'santa' };
+
+      group.add(
+        pastLine,
+        visitedStops,
+        convoy.group,
+        tagSprite,
+        hitSphere
+      );
+
+      this.santaVis = {
+        group: group,
+        rail: rail,
+        pastVerts: pastVerts,
+        pastPosAttr: pastPosAttr,
+        pastGeom: pastGeom,
+        pastLine: pastLine,
+        dirtyTipIdx: -1,
+        visitedStopsGeom: visitedStopsGeom,
+        convoy: convoy,
+        tagSprite: tagSprite,
+        tagMat: tagMat,
+        hitSphere: hitSphere,
+        focusLat: 0,
+        focusLon: 0,
+        sleighArcLen: 0
+      };
+    }
+
+    setSantaEnabled(enabled) {
+      this.santaEnabled = Boolean(enabled);
+      if (this.santaVis) {
+        this.santaVis.group.visible = this.santaEnabled && Boolean(this.santaSnap);
+      }
+      if (!this.santaEnabled && this.santaFollow) {
+        this.setSantaFollow(false, true);
+      }
+    }
+
+    setSantaFollow(follow, notify) {
+      const next = Boolean(follow) && this.santaEnabled;
+      if (this.santaFollow === next) return;
+      this.santaFollow = next;
+      if (this.santaFollow && this.santaSnap) {
+        const lat = (this.santaVis && this.santaVis.focusLat) || this.santaSnap.lat;
+        const lon = (this.santaVis && this.santaVis.focusLon) || this.santaSnap.lon;
+        this.focusOn(lat, lon, 272);
+      }
+      if (notify) {
+        this.onSantaFollowChange(this.santaFollow);
+      }
+    }
+
+    setSantaSnapshot(snap) {
+      this.santaSnap = snap || null;
+      if (!this.santaVis) return;
+      if (!this.santaEnabled || !this.santaSnap) {
+        this.santaVis.group.visible = false;
+        return;
+      }
+      this.santaVis.group.visible = true;
+    }
+
+    /**
      * Render / update cloud honeypot sensor beacons tangentially on the sphere.
      * Supports live online (green), staged (yellow), degraded (amber), and user-muted (slate).
      */
@@ -1457,14 +1634,14 @@
         const w = Math.max(1, (this.stageEl && this.stageEl.clientWidth) || 1024);
         const h = Math.max(1, (this.stageEl && this.stageEl.clientHeight) || 768);
         const aspectScale = (w / h) < 1 ? (1 / Math.max(0.75, w / h)) : 1;
-        this.camState.targetDistance = clamp(distance * aspectScale, 280, this._getMaxDistance3D());
+        this.camState.targetDistance = clamp(distance * aspectScale, 220, this._getMaxDistance3D());
       }
       // Also pan 2D infinite-wrap map smoothly via shortest longitude delta
       let dLon = ((lon - this.map2dCam.targetCenterLon + 540) % 360) - 180;
       this.map2dCam.targetCenterLon += dLon;
       this.map2dCam.targetCenterLat = clamp(lat, -72, 72);
-      if (this.mode === '2d' && this.map2dCam.targetZoom < 1.8) {
-        this.map2dCam.targetZoom = 2.0;
+      if (this.mode === '2d' && this.map2dCam.targetZoom < 2.2) {
+        this.map2dCam.targetZoom = 2.6;
       }
     }
 
@@ -1491,7 +1668,7 @@
         this.map2dCam.targetZoom = clamp(this.map2dCam.targetZoom * factor, 1, 10);
         return;
       }
-      this.camState.targetDistance = clamp(this.camState.targetDistance + delta, 280, this._getMaxDistance3D());
+      this.camState.targetDistance = clamp(this.camState.targetDistance + delta, 220, this._getMaxDistance3D());
     }
 
     setAutoRotate(enabled) {
@@ -1693,7 +1870,7 @@
             if (this.mode === '3d') {
               this.camState.targetDistance = clamp(
                 this.camState.targetDistance / ratio,
-                280,
+                220,
                 this._getMaxDistance3D()
               );
             } else {
@@ -1737,6 +1914,7 @@
           const dy = e.clientY - this.pointerLast.y;
           if (Math.hypot(e.clientX - this.pointerStart.x, e.clientY - this.pointerStart.y) > dragThreshold) {
             this.dragMoved = true;
+            if (this.santaFollow) this.setSantaFollow(false, true);
           }
           const sensitivity = 0.0046 * (this.camState.distance / 520);
           this.camState.targetYaw -= dx * sensitivity;
@@ -1750,6 +1928,7 @@
           const dy = e.clientY - this.pointerLast.y;
           if (Math.hypot(e.clientX - this.pointerStart.x, e.clientY - this.pointerStart.y) > dragThreshold) {
             this.dragMoved = true;
+            if (this.santaFollow) this.setSantaFollow(false, true);
           }
           const m = this._get2DMetrics(this.map2dCam.zoom);
           this.map2dCam.targetCenterLon -= (dx / m.worldW) * 360;
@@ -1829,7 +2008,7 @@
         e.preventDefault();
         if (this.mode === '3d') {
           const step = e.deltaY * 0.42;
-          this.camState.targetDistance = clamp(this.camState.targetDistance + step, 280, this._getMaxDistance3D());
+          this.camState.targetDistance = clamp(this.camState.targetDistance + step, 220, this._getMaxDistance3D());
           return;
         }
         // Cursor-centered smooth zoom in 2D infinite-wrap mode
@@ -1871,6 +2050,14 @@
       }
 
       this.raycaster.setFromCamera(this.pointerNdc, this.camera);
+
+      // 0. Check SANTA1 live sleigh beacon first when enabled
+      if (this.santaEnabled && this.santaSnap && this.santaVis && this.santaVis.group.visible) {
+        const sHit = this.raycaster.intersectObject(this.santaVis.hitSphere, false);
+        if (sHit.length > 0) {
+          return { kind: 'santa', santa: this.santaSnap };
+        }
+      }
 
       // 1. Check sensor beacons first
       const sensorHits = [];
@@ -1945,6 +2132,19 @@
       const sensorRadius = isTouch ? 24 : 13;
       const eventRadius = isTouch ? 18 : 11;
 
+      // 0. Check SANTA1 sleigh marker across visible wrapped tiles
+      if (this.santaEnabled && this.santaSnap) {
+        const santaRadius = isTouch ? 26 : 15;
+        for (let t = tv.minTile; t <= tv.maxTile; t++) {
+          const baseX = tv.originX + t * m.worldW;
+          const sx = baseX + ((this.santaSnap.lon + 180) / 360) * m.worldW;
+          const sy = tv.originY + ((90 - this.santaSnap.lat) / 180) * m.worldH;
+          if (Math.hypot(px - sx, py - sy) <= santaRadius) {
+            return { kind: 'santa', santa: this.santaSnap };
+          }
+        }
+      }
+
       // 1. Check sensor markers across all visible wrapped copies
       for (let t = tv.minTile; t <= tv.maxTile; t++) {
         const baseX = tv.originX + t * m.worldW;
@@ -1990,6 +2190,7 @@
 
         this._updateArcs(dt);
         this._updateSensors(now * 0.001);
+        this._updateSanta(now * 0.001, dt);
         this._updateSolarPosition(now);
 
         if (this.mode === '3d') {
@@ -2004,7 +2205,7 @@
     }
 
     _updateCamera(dt) {
-      if (this.autoRotate && !this.isDragging && !this.selectedEvent) {
+      if (this.autoRotate && !this.isDragging && !this.selectedEvent && !this.santaFollow) {
         this.camState.targetYaw += dt * 0.085;
       }
       const ease = 1 - Math.exp(-dt * 8.5);
@@ -2040,6 +2241,93 @@
       if (this.selOverlay && this.selOverlay.dstRing.visible) {
         const s = 1.0 + Math.sin(timeSec * 5) * 0.2;
         this.selOverlay.dstRing.scale.set(s, s, 1);
+      }
+    }
+
+    _updateSanta(timeSec) {
+      if (!this.santaEnabled || !this.santaVis || !global.SantaTracker || !global.SantaSleighModel) return;
+      const vis = this.santaVis;
+
+      // Sample continuous 60 FPS UTC trajectory so the sleigh & reindeer glide smoothly
+      const snap = global.SantaTracker.getSnapshot(Date.now(), true);
+      this.santaSnap = snap;
+      vis.group.visible = true;
+
+      const stops = global.SantaTracker.STOPS;
+      const lastIdx = clamp(snap.lastVisitedIdx || 0, 0, stops.length - 1);
+      const sleighArcLen = vis.rail.stopFloatToArcLen(snap.stopFloat || 0);
+      vis.sleighArcLen = sleighArcLen;
+
+      // Adaptive model scale: clearly visible from full-globe view (520), detailed & crisp in sleigh closeup (220..275)
+      const modelScale = clamp((this.camState.distance - 192) / 64, 0.50, 1.55);
+
+      // Animate & orient the 3D Santa sleigh + 8 galloping reindeer + Rudolph convoy along the spline
+      const pose = global.SantaSleighModel.updateConvoy3D(
+        vis.convoy,
+        vis.rail,
+        sleighArcLen,
+        modelScale,
+        timeSec
+      );
+
+      // Reveal ONLY Santa's path so far (unspooling continuously from under the sleigh; zero upcoming path shown)
+      const sleighSampleIdx = Math.floor(vis.rail.sampleIndexFloatFromArcLen(sleighArcLen));
+      if (vis.dirtyTipIdx >= 0 && vis.dirtyTipIdx < vis.rail.totalSamples) {
+        const orig = vis.rail.points[vis.dirtyTipIdx];
+        vis.pastVerts[vis.dirtyTipIdx * 3] = orig.x;
+        vis.pastVerts[vis.dirtyTipIdx * 3 + 1] = orig.y;
+        vis.pastVerts[vis.dirtyTipIdx * 3 + 2] = orig.z;
+      }
+      const tipIdx = sleighSampleIdx + 1;
+      if (pose && tipIdx <= vis.rail.totalSamples) {
+        vis.pastVerts[tipIdx * 3] = pose.sleighSample.pos.x;
+        vis.pastVerts[tipIdx * 3 + 1] = pose.sleighSample.pos.y;
+        vis.pastVerts[tipIdx * 3 + 2] = pose.sleighSample.pos.z;
+        vis.dirtyTipIdx = tipIdx;
+        vis.pastPosAttr.needsUpdate = true;
+        vis.pastGeom.setDrawRange(0, tipIdx + 1);
+      } else {
+        vis.pastGeom.setDrawRange(0, Math.min(vis.rail.totalSamples, sleighSampleIdx + 1));
+      }
+
+      // Reveal visited city markers only up to `lastIdx`
+      vis.visitedStopsGeom.setDrawRange(0, lastIdx + 1);
+
+      if (pose) {
+        vis.focusLat = pose.focusLat;
+        vis.focusLon = pose.focusLon;
+
+        const tagOpacity = clamp((this.camState.distance - 285) / 55, 0, 0.96);
+        vis.tagSprite.visible = tagOpacity > 0.02;
+        if (vis.tagSprite.visible) {
+          const tagScale = 15.0 * modelScale;
+          vis.tagSprite.scale.set(tagScale, tagScale * 0.25, 1);
+          vis.tagSprite.position
+            .copy(pose.sleighSample.pos)
+            .addScaledVector(pose.sleighSample.up, 4.2 * modelScale);
+          vis.tagMat.opacity = tagOpacity;
+        }
+
+        vis.hitSphere.position
+          .copy(pose.sleighSample.pos)
+          .lerp(pose.rudolphSample.pos, 0.45);
+        vis.hitSphere.scale.setScalar(clamp(modelScale, 0.65, 1.45));
+      }
+
+      if (this.santaFollow && !this.isDragging) {
+        const fLat = vis.focusLat || snap.lat;
+        const fLon = vis.focusLon || snap.lon;
+        if (this.mode === '3d') {
+          const angles = this._worldAnglesForLatLon(fLat, fLon);
+          this.camState.targetYaw = this.camState.yaw + shortestAngleDelta(this.camState.yaw, angles.yaw);
+          if (!this.axisLocked) {
+            this.camState.targetPitch = clamp(angles.pitch, -1.22, 1.22);
+          }
+        } else {
+          const dLon = ((fLon - this.map2dCam.targetCenterLon + 540) % 360) - 180;
+          this.map2dCam.targetCenterLon += dLon;
+          this.map2dCam.targetCenterLat = clamp(fLat, -72, 72);
+        }
       }
     }
 
@@ -2499,6 +2787,84 @@
           ctx.font = '600 10px -apple-system, BlinkMacSystemFont, sans-serif';
           const labelTxt = (s.name || s.region || s.id) + (isStaged ? ' [STAGED]' : (isMuted ? ' [OFF]' : ''));
           ctx.fillText(labelTxt, p.x + 8, p.y + 3);
+          ctx.restore();
+        }
+      }
+
+      // Draw SANTA1 // NORAD-Track 2D path-so-far + articulated Sleigh, Reindeer & Rudolph convoy
+      if (this.santaEnabled && this.santaSnap && this.santaVis && global.SantaTracker && global.SantaSleighModel) {
+        const snap = this.santaSnap;
+        const vis = this.santaVis;
+        const rail = vis.rail;
+        const stops = global.SantaTracker.STOPS;
+        const lastIdx = clamp(snap.lastVisitedIdx || 0, 0, stops.length - 1);
+        const splitSample = Math.floor(rail.sampleIndexFloatFromArcLen(vis.sleighArcLen));
+        const liveSample = rail.sampleAtArcLen(vis.sleighArcLen);
+
+        for (let t = tv.minTile; t <= tv.maxTile; t++) {
+          const baseX = tv.originX + t * m.worldW;
+          if (baseX + m.worldW < -180 || baseX > m.w + 180) continue;
+
+          ctx.save();
+
+          // 1. Completed crimson path so far behind Santa's sleigh (zero upcoming route revealed ahead)
+          if (splitSample >= 1) {
+            ctx.strokeStyle = 'rgba(239, 68, 68, 0.78)';
+            ctx.lineWidth = 1.75;
+            ctx.beginPath();
+            for (let k = 0; k < splitSample; k += 2) {
+              const kNext = Math.min(splitSample, k + 2);
+              const latA = rail.lats[k];
+              const lonA = rail.lons[k];
+              const latB = rail.lats[kNext];
+              const lonB = shortestDstLon(lonA, rail.lons[kNext]);
+              if (Math.abs(lonB - lonA) > 90) continue;
+              const pA = toXY(baseX, latA, lonA);
+              const pB = toXY(baseX, latB, lonB);
+              if (Math.max(pA.x, pB.x) < -80 || Math.min(pA.x, pB.x) > m.w + 80) continue;
+              ctx.moveTo(pA.x, pA.y);
+              ctx.lineTo(pB.x, pB.y);
+            }
+            // Connect exact last sample smoothly to live sleigh position
+            const lastLat = rail.lats[splitSample];
+            const lastLon = rail.lons[splitSample];
+            const liveLon = shortestDstLon(lastLon, liveSample.lon);
+            if (Math.abs(liveLon - lastLon) <= 90) {
+              const pLast = toXY(baseX, lastLat, lastLon);
+              const pLive = toXY(baseX, liveSample.lat, liveLon);
+              ctx.moveTo(pLast.x, pLast.y);
+              ctx.lineTo(pLive.x, pLive.y);
+            }
+            ctx.stroke();
+          }
+
+          // 2. Visited city pins only (revealed as Santa clears each stop)
+          ctx.fillStyle = 'rgba(56, 189, 248, 0.82)';
+          for (let i = 0; i <= lastIdx; i += 2) {
+            const p = toXY(baseX, stops[i].lat, stops[i].lon);
+            if (p.x < -16 || p.x > m.w + 16) continue;
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, 1.8, 0, Math.PI * 2);
+            ctx.fill();
+          }
+
+          // 3. Articulated 2D Sleigh + 8 Reindeer + Rudolph glowing red-nose lead
+          const ps = toXY(baseX, snap.lat, snap.lon);
+          if (ps.x >= -180 && ps.x <= m.w + 180) {
+            const destShort = snap.prevStop ? snap.prevStop.city : 'LIVE';
+            global.SantaSleighModel.drawConvoy2D(
+              ctx,
+              rail,
+              vis.sleighArcLen,
+              toXY,
+              shortestDstLon,
+              baseX,
+              this.map2dCam.zoom,
+              timeSec,
+              this.theme,
+              destShort
+            );
+          }
           ctx.restore();
         }
       }
