@@ -118,11 +118,7 @@
         events: [],        // newest-first buffer for feed (real SIEM events only)
         selectedEvent: null,
         mobileTab: 'map',  // always open to an unobstructed Map Only view for visitors
-        mobileSheetExpanded: false,
-        santaEnabled: this._getInitialSantaEnabled(),
-        santaFollow: false,
-        santaCollapsed: true, // start SANTA1 HUD minimized as a compact pill
-        santaForceReplay: this._hasSantaUrlForce()
+        mobileSheetExpanded: false
       };
 
       this.dom = this._queryDom();
@@ -131,30 +127,6 @@
       this.feedRenderQueued = false;
       this._compareChartMode = 'countries';
       this._lastCompareData = null;
-    }
-
-    _hasSantaUrlForce() {
-      try {
-        const q = new URL(window.location.href).searchParams.get('santa');
-        return q === '1' || q === 'true' || q === 'sim' || q === 'replay';
-      } catch (_) {
-        return false;
-      }
-    }
-
-    _getInitialSantaEnabled() {
-      try {
-        const q = new URL(window.location.href).searchParams.get('santa');
-        if (q === '0' || q === 'off' || q === 'false') return false;
-        if (q === '1' || q === 'true' || q === 'sim' || q === 'replay') return true;
-        const saved = sessionStorage.getItem('ddos-santa-enabled');
-        if (saved === '1') return true;
-        if (saved === '0') return false;
-      } catch (_) {}
-      if (global.SantaTracker && global.SantaTracker.getSeasonalContext) {
-        return Boolean(global.SantaTracker.getSeasonalContext(Date.now()).inSeasonalWindow);
-      }
-      return false;
     }
 
     _readSharedThemeCookie() {
@@ -230,31 +202,8 @@
         themeLabel: $('theme-label'),
         btnSfx: $('btn-sfx'),
         sfxLabel: $('sfx-label'),
-        btnSanta: $('btn-santa-tracker'),
         toggleLeftRail: $('toggle-left-rail'),
         toggleRightRail: $('toggle-right-rail'),
-
-        santaHudCard: $('santa-hud-card'),
-        btnSantaBrandToggle: $('btn-santa-brand-toggle'),
-        santaHudDot: $('santa-hud-dot'),
-        santaMiniDest: $('santa-mini-dest'),
-        santaPhaseBadge: $('santa-phase-badge'),
-        btnSantaLocate: $('btn-santa-locate'),
-        btnSantaFollow: $('btn-santa-follow'),
-        btnSantaCollapse: $('btn-santa-collapse'),
-        btnSantaClose: $('btn-santa-close'),
-        santaRouteLabel: $('santa-route-label'),
-        santaEtaVal: $('santa-eta-val'),
-        santaCityMain: $('santa-city-main'),
-        santaCitySub: $('santa-city-sub'),
-        santaProgressBar: $('santa-progress-bar'),
-        santaGiftsVal: $('santa-gifts-val'),
-        santaSpeedVal: $('santa-speed-val'),
-        santaStopsVal: $('santa-stops-val'),
-        santaFlLabel: $('santa-fl-label'),
-        santaFlVal: $('santa-fl-val'),
-        santaCoordsVal: $('santa-coords-val'),
-        santaModeNote: $('santa-mode-note'),
 
         // Mobile Dock, Sheet, Sensors & Synced Stats Controls
         mobileDock: $('mobile-dock'),
@@ -305,8 +254,6 @@
         mobileSfxLabel: $('mobile-sfx-label'),
         mobileBtnHideScanners: $('mobile-btn-hide-scanners'),
         mobileScannersLabel: $('mobile-scanners-label'),
-        mobileBtnSanta: $('mobile-btn-santa'),
-        mobileSantaLabel: $('mobile-santa-label'),
 
         vectorFilterList: $('vector-filter-list'),
         topCountriesList: $('top-countries-list'),
@@ -369,14 +316,6 @@
         onSelect: (hit) => this._handleStageSelect(hit),
         onActiveCountChange: (count) => {
           this.dom.stageArcCount.textContent = count + (count === 1 ? ' active arc' : ' active arcs');
-        },
-        onSantaFollowChange: (following) => {
-          this.state.santaFollow = Boolean(following);
-          if (this.dom.btnSantaFollow) {
-            this.dom.btnSantaFollow.classList.toggle('active', this.state.santaFollow);
-            this.dom.btnSantaFollow.setAttribute('aria-pressed', this.state.santaFollow ? 'true' : 'false');
-            this.dom.btnSantaFollow.textContent = this.state.santaFollow ? 'Locked' : 'Follow';
-          }
         }
       });
 
@@ -388,8 +327,6 @@
         this.dom.loader.classList.add('fade-out');
         setTimeout(() => this.dom.loader.classList.add('hidden'), 380);
       }
-
-      this._initSantaTracker();
 
       this.siem = new global.SiemClient({
         onStatusChange: (wsState, mode) => this._handleStatusChange(wsState, mode),
@@ -1196,20 +1133,7 @@
         return;
       }
 
-      if (hit.kind === 'santa' && hit.santa) {
-        const s = hit.santa;
-        const routeLine = s.currentStop
-          ? ('Delivering in ' + s.currentStop.city + ', ' + s.currentStop.region)
-          : ((s.prevStop ? s.prevStop.city : 'North Pole') + ' -> ' + (s.nextStop ? (s.nextStop.city + ', ' + s.nextStop.region) : 'North Pole'));
-        const kinLine = s.phase === 'in_flight'
-          ? ('Mach ' + s.mach.toFixed(1) + ' (' + s.speedKmh.toLocaleString() + ' km/h) · HDG ' + Math.round(s.headingDeg) + ' deg ' + s.headingCard)
-          : (s.phaseLabel + ' · ' + s.visitedCount + '/' + s.totalStops + ' stops');
-        tt.innerHTML =
-          '<div class="tt-title"><span class="v-dot" style="background:#ef4444"></span>SANTA1 // NORAD-TRACK</div>' +
-          '<div class="tt-meta">' + escapeHtml(routeLine) + '</div>' +
-          '<div class="tt-meta mono">' + escapeHtml(kinLine) + '</div>' +
-          '<div class="tt-meta mono">Gifts: ' + escapeHtml(s.presentsDelivered.toLocaleString()) + '</div>';
-      } else if (hit.kind === 'sensor' && hit.sensor) {
+      if (hit.kind === 'sensor' && hit.sensor) {
         const s = hit.sensor;
         const isStaged = s.status === 'staged';
         const isMuted = this.state.disabledSensors.has(s.id);
@@ -1255,210 +1179,10 @@
 
     _handleStageSelect(hit) {
       if (!hit) return;
-      if (hit.kind === 'santa' && hit.santa) {
-        this._setSantaCollapsed(false);
-        if (this.renderer) {
-          this.renderer.focusOn(hit.santa.lat, hit.santa.lon, 244);
-        }
-      } else if (hit.kind === 'sensor' && hit.sensor) {
+      if (hit.kind === 'sensor' && hit.sensor) {
         this._toggleSensorFilter(hit.sensor);
       } else if (hit.kind === 'event' && hit.event) {
         this._selectEvent(hit.event, true);
-      }
-    }
-
-    /* ========================================================================
-       SANTA1 // NORAD-Track Live Telemetry Loop & Controls
-       ======================================================================== */
-    _initSantaTracker() {
-      if (!global.SantaTracker) return;
-      this._setSantaCollapsed(this.state.santaCollapsed);
-      this._applySantaEnabled(this.state.santaEnabled, false);
-
-      const tickSanta = () => {
-        if (!this.state.santaEnabled) return;
-        const snap = global.SantaTracker.getSnapshot(Date.now(), true);
-        this._lastSantaSnap = snap;
-        if (this.renderer) {
-          this.renderer.setSantaSnapshot(snap);
-        }
-        this._renderSantaHud(snap);
-      };
-
-      tickSanta();
-      this._santaTimer = setInterval(tickSanta, 250);
-    }
-
-    _applySantaEnabled(enabled, persist) {
-      this.state.santaEnabled = Boolean(enabled);
-      if (persist) {
-        try { sessionStorage.setItem('ddos-santa-enabled', this.state.santaEnabled ? '1' : '0'); } catch (_) {}
-      }
-      if (this.dom.btnSanta) {
-        this.dom.btnSanta.classList.toggle('active', this.state.santaEnabled);
-        this.dom.btnSanta.setAttribute('aria-pressed', this.state.santaEnabled ? 'true' : 'false');
-      }
-      if (this.dom.mobileBtnSanta) {
-        this.dom.mobileBtnSanta.classList.toggle('active', this.state.santaEnabled);
-      }
-      if (this.dom.mobileSantaLabel) {
-        this.dom.mobileSantaLabel.textContent = this.state.santaEnabled ? 'SANTA1: Live' : 'SANTA1: Off';
-      }
-      if (this.dom.santaHudCard) {
-        this.dom.santaHudCard.classList.toggle('hidden', !this.state.santaEnabled);
-      }
-      if (this.renderer) {
-        this.renderer.setSantaEnabled(this.state.santaEnabled);
-        if (this.state.santaEnabled && global.SantaTracker) {
-          const snap = global.SantaTracker.getSnapshot(Date.now(), true);
-          this._lastSantaSnap = snap;
-          this.renderer.setSantaSnapshot(snap);
-          this._renderSantaHud(snap);
-        }
-      }
-      if (!this.state.santaEnabled && this.state.santaFollow) {
-        this.state.santaFollow = false;
-        if (this.dom.btnSantaFollow) {
-          this.dom.btnSantaFollow.classList.remove('active');
-          this.dom.btnSantaFollow.setAttribute('aria-pressed', 'false');
-          this.dom.btnSantaFollow.textContent = 'Follow';
-        }
-      }
-    }
-
-    _setSantaCollapsed(collapsed) {
-      this.state.santaCollapsed = Boolean(collapsed);
-      if (this.dom.santaHudCard) {
-        this.dom.santaHudCard.classList.toggle('is-collapsed', this.state.santaCollapsed);
-      }
-      if (this.dom.btnSantaCollapse) {
-        this.dom.btnSantaCollapse.textContent = this.state.santaCollapsed ? '+' : '_';
-        const tip = this.state.santaCollapsed
-          ? 'Expand SANTA1 telemetry card'
-          : 'Minimize SANTA1 telemetry card';
-        this.dom.btnSantaCollapse.title = tip;
-        this.dom.btnSantaCollapse.setAttribute('aria-label', tip);
-        this.dom.btnSantaCollapse.setAttribute('aria-expanded', this.state.santaCollapsed ? 'false' : 'true');
-      }
-      if (this.dom.btnSantaBrandToggle) {
-        this.dom.btnSantaBrandToggle.setAttribute('aria-expanded', this.state.santaCollapsed ? 'false' : 'true');
-      }
-    }
-
-    _formatDurationShort(totalSec) {
-      const s = Math.max(0, Math.round(totalSec));
-      const hrs = Math.floor(s / 3600);
-      const mins = Math.floor((s % 3600) / 60);
-      const secs = s % 60;
-      if (hrs > 0) {
-        return hrs + 'h ' + String(mins).padStart(2, '0') + 'm';
-      }
-      return String(mins).padStart(2, '0') + ':' + String(secs).padStart(2, '0');
-    }
-
-    _renderSantaHud(snap) {
-      if (!snap || !this.dom.santaHudCard) return;
-      const isDelivering = snap.phase === 'delivering';
-
-      if (this.dom.santaHudDot) {
-        this.dom.santaHudDot.classList.toggle('is-delivering', isDelivering);
-      }
-      if (this.dom.santaPhaseBadge) {
-        this.dom.santaPhaseBadge.textContent = snap.mode === 'replay'
-          ? (snap.phaseLabel + ' · REPLAY')
-          : snap.phaseLabel;
-        this.dom.santaPhaseBadge.classList.toggle('is-delivering', isDelivering);
-      }
-      if (this.dom.santaMiniDest) {
-        if (snap.nextStop) {
-          this.dom.santaMiniDest.textContent = '-> ' + snap.nextStop.city;
-        } else if (snap.currentStop) {
-          this.dom.santaMiniDest.textContent = snap.currentStop.city;
-        } else {
-          this.dom.santaMiniDest.textContent = 'RTB';
-        }
-      }
-
-      if ((snap.phase === 'in_flight' || snap.phase === 'delivering') && snap.nextStop) {
-        if (this.dom.santaRouteLabel) {
-          this.dom.santaRouteLabel.textContent = snap.phase === 'delivering'
-            ? 'FLYOVER · NEXT WAYPOINT'
-            : 'NEXT WAYPOINT';
-        }
-        if (this.dom.santaEtaVal) this.dom.santaEtaVal.textContent = 'ETA ' + this._formatDurationShort(snap.etaSec);
-        if (this.dom.santaCityMain) {
-          this.dom.santaCityMain.textContent = snap.nextStop.city + ', ' + snap.nextStop.region;
-        }
-        if (this.dom.santaCitySub) {
-          const fromTxt = snap.prevStop ? (snap.prevStop.city + ' (' + snap.prevStop.region + ')') : 'North Pole';
-          this.dom.santaCitySub.textContent = 'From ' + fromTxt + ' · ' + snap.legDistanceKm.toLocaleString() + ' km leg';
-        }
-      } else if (snap.currentStop) {
-        if (this.dom.santaRouteLabel) {
-          this.dom.santaRouteLabel.textContent = snap.phase === 'preflight' ? 'LAUNCH PAD' : 'CURRENT LOCATION';
-        }
-        if (this.dom.santaEtaVal) {
-          this.dom.santaEtaVal.textContent = snap.phase === 'landed'
-            ? 'COMPLETE'
-            : ((snap.phase === 'preflight' ? 'T-' : 'DEP ') + this._formatDurationShort(snap.etaSec));
-        }
-        if (this.dom.santaCityMain) {
-          this.dom.santaCityMain.textContent = snap.currentStop.city + ', ' + snap.currentStop.region;
-        }
-        if (this.dom.santaCitySub) {
-          this.dom.santaCitySub.textContent = snap.nextStop
-            ? ('Next: ' + snap.nextStop.city + ', ' + snap.nextStop.region)
-            : '25-hour global circuit complete';
-        }
-      }
-
-      if (this.dom.santaProgressBar) {
-        this.dom.santaProgressBar.style.width = snap.progressPct.toFixed(2) + '%';
-      }
-      if (this.dom.santaGiftsVal) {
-        this.dom.santaGiftsVal.textContent = snap.presentsDelivered.toLocaleString();
-      }
-      if (this.dom.santaSpeedVal) {
-        if (snap.phase === 'in_flight' || snap.phase === 'delivering') {
-          this.dom.santaSpeedVal.textContent =
-            'Mach ' + snap.mach.toFixed(1) + ' · ' + Math.round(snap.headingDeg) + '° ' + snap.headingCard;
-        } else {
-          this.dom.santaSpeedVal.textContent = 'STANDBY · 0 kt';
-        }
-      }
-      if (this.dom.santaStopsVal) {
-        this.dom.santaStopsVal.textContent =
-          snap.visitedCount + ' / ' + snap.totalStops + ' (' + snap.progressPct.toFixed(0) + '%)';
-      }
-
-      if (this.dom.santaFlVal) {
-        if (snap.floridaDelivered) {
-          if (this.dom.santaFlLabel) this.dom.santaFlLabel.textContent = 'Florida Status';
-          this.dom.santaFlVal.textContent = 'DELIVERED · FL';
-          this.dom.santaFlVal.classList.add('is-delivered');
-        } else {
-          if (this.dom.santaFlLabel) this.dom.santaFlLabel.textContent = 'Florida ETA (EST)';
-          const flDate = new Date(snap.floridaArrMs - 5 * 3600000);
-          let hh = flDate.getUTCHours();
-          const mm = String(flDate.getUTCMinutes()).padStart(2, '0');
-          const ampm = hh >= 12 ? 'PM' : 'AM';
-          hh = hh % 12 || 12;
-          this.dom.santaFlVal.textContent =
-            hh + ':' + mm + ' ' + ampm + ' · T-' + this._formatDurationShort(snap.floridaEtaSec);
-          this.dom.santaFlVal.classList.remove('is-delivered');
-        }
-      }
-
-      if (this.dom.santaCoordsVal) {
-        const latStr = Math.abs(snap.lat).toFixed(2) + (snap.lat >= 0 ? 'N' : 'S');
-        const lonStr = Math.abs(snap.lon).toFixed(2) + (snap.lon >= 0 ? 'E' : 'W');
-        this.dom.santaCoordsVal.textContent =
-          latStr + ', ' + lonStr + ' · SoFlo ' + snap.sofloDistKm.toLocaleString() + ' km';
-      }
-      if (this.dom.santaModeNote) {
-        this.dom.santaModeNote.textContent = snap.mode === 'replay'
-          ? 'UTC replay · 0 ext calls'
-          : 'Live UTC · 0 ext calls';
       }
     }
 
@@ -1577,51 +1301,6 @@
       };
       this.dom.btnSfx.addEventListener('click', toggleSfx);
       if (this.dom.mobileBtnSfx) this.dom.mobileBtnSfx.addEventListener('click', toggleSfx);
-
-      // SANTA1 // NORAD-Track Toggle & HUD Controls
-      const toggleSanta = () => {
-        const next = !this.state.santaEnabled;
-        this._applySantaEnabled(next, true);
-        if (next && this._lastSantaSnap && this.renderer) {
-          this.renderer.focusOn(this._lastSantaSnap.lat, this._lastSantaSnap.lon, 275);
-        }
-      };
-      if (this.dom.btnSanta) this.dom.btnSanta.addEventListener('click', toggleSanta);
-      if (this.dom.mobileBtnSanta) this.dom.mobileBtnSanta.addEventListener('click', toggleSanta);
-
-      if (this.dom.btnSantaLocate) {
-        this.dom.btnSantaLocate.addEventListener('click', () => {
-          if (this._lastSantaSnap && this.renderer) {
-            this.renderer.focusOn(this._lastSantaSnap.lat, this._lastSantaSnap.lon, 244);
-          }
-        });
-      }
-      if (this.dom.btnSantaFollow) {
-        this.dom.btnSantaFollow.addEventListener('click', () => {
-          const nextFollow = !this.state.santaFollow;
-          this.state.santaFollow = nextFollow;
-          this.dom.btnSantaFollow.classList.toggle('active', nextFollow);
-          this.dom.btnSantaFollow.setAttribute('aria-pressed', nextFollow ? 'true' : 'false');
-          this.dom.btnSantaFollow.textContent = nextFollow ? 'Locked' : 'Follow';
-          if (this.renderer) {
-            this.renderer.setSantaFollow(nextFollow, false);
-          }
-        });
-      }
-      const toggleSantaCollapse = () => {
-        this._setSantaCollapsed(!this.state.santaCollapsed);
-      };
-      if (this.dom.btnSantaCollapse) {
-        this.dom.btnSantaCollapse.addEventListener('click', toggleSantaCollapse);
-      }
-      if (this.dom.btnSantaBrandToggle) {
-        this.dom.btnSantaBrandToggle.addEventListener('click', toggleSantaCollapse);
-      }
-      if (this.dom.btnSantaClose) {
-        this.dom.btnSantaClose.addEventListener('click', () => {
-          this._applySantaEnabled(false, true);
-        });
-      }
 
       // Live UTC Clock (ticks every second)
       const utcEl = document.getElementById('utc-clock');
@@ -2035,8 +1714,6 @@
           this.dom.btnTheme.click();
         } else if (e.key === 'r' || e.key === 'R') {
           this.dom.btnAutoRotate.click();
-        } else if ((e.key === 'n' || e.key === 'N') && !e.metaKey && !e.ctrlKey && !e.altKey) {
-          if (this.dom.btnSanta) this.dom.btnSanta.click();
         } else if (e.key === '[') {
           this.dom.toggleLeftRail.click();
         } else if (e.key === ']') {

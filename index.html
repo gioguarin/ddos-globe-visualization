@@ -8,7 +8,7 @@
   <title>GIO GUARIN · LIVE THREAT SIEM — ddos.gioguarin.com</title>
   <meta name="description" content="Real-time SOCC Threat Intelligence Globe powered by live honeypot SIEM telemetry, 3D WebGL Earth rendering, and 24-hour attack replay.">
   <link rel="icon" type="image/svg+xml" href="favicon.svg?v=globe2">
-  <link rel="stylesheet" href="styles.css?v=santa4">
+  <link rel="stylesheet" href="styles.css?v=mob7">
   <script defer src="https://analytics.gioguarin.com/script.js" data-website-id="56935162-167c-4966-859d-94c6db9babc4" data-domains="ddos.gioguarin.com"></script>
 </head>
 <body>
@@ -120,16 +120,6 @@
         </button>
         <button id="btn-sfx" class="ctrl-btn" title="Toggle subtle telemetry audio tick (muted by default)">
           <span id="sfx-label">SFX: Off</span>
-        </button>
-        <button id="btn-santa-tracker" class="ctrl-btn ctrl-btn-santa" type="button" title="Toggle live SANTA1 // NORAD-Track flight arc, trail &amp; telemetry HUD (N)" aria-pressed="false">
-          <span class="santa-btn-dot" aria-hidden="true"></span>
-          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M3 17h13a4 4 0 0 0 4-4v-1"/>
-            <path d="M5 17l-2 3h16"/>
-            <path d="M7 13l3-6h5l-2 6"/>
-            <circle cx="19" cy="6" r="1.5"/>
-          </svg>
-          <span>SANTA1</span>
         </button>
         <button id="btn-compare-telemetry" class="ctrl-btn ctrl-btn-compare-featured" title="Open Honeypot vs. offensive.agency Comparison &amp; Overlap Chart (C)">
           <span class="cmp-btn-dot" aria-hidden="true"></span>
@@ -243,10 +233,6 @@
               <button type="button" id="mobile-btn-hide-scanners" class="mobile-ctrl-btn">
                 <span class="mobile-ctrl-k">Research Scanners</span>
                 <span class="mobile-ctrl-v" id="mobile-scanners-label">Showing</span>
-              </button>
-              <button type="button" id="mobile-btn-santa" class="mobile-ctrl-btn mobile-ctrl-santa">
-                <span class="mobile-ctrl-k">NORAD / UTC Track</span>
-                <span class="mobile-ctrl-v" id="mobile-santa-label">SANTA1: Off</span>
               </button>
               <button type="button" id="mobile-btn-compare" class="mobile-ctrl-btn mobile-ctrl-compare-featured">
                 <span class="mobile-ctrl-k">HP vs. OA</span>
@@ -380,62 +366,6 @@
     <main id="stage" aria-label="Interactive Threat Globe">
       <canvas id="globe-canvas"></canvas>
       <canvas id="map2d-canvas" class="hidden"></canvas>
-
-      <!-- SANTA1 // NORAD-Track Tactical Flight Telemetry HUD (starts minimized) -->
-      <section id="santa-hud-card" class="santa-hud-card is-collapsed hidden" aria-label="SANTA1 Live Flight Telemetry">
-        <div class="santa-hud-head">
-          <button type="button" id="btn-santa-brand-toggle" class="santa-hud-brand santa-brand-btn" title="Expand or minimize SANTA1 flight telemetry" aria-expanded="false">
-            <span class="santa-live-dot" id="santa-hud-dot" aria-hidden="true"></span>
-            <span class="santa-callsign mono">SANTA1</span>
-            <span class="santa-mini-dest" id="santa-mini-dest">LIVE</span>
-            <span class="santa-phase-badge mono" id="santa-phase-badge">EN ROUTE</span>
-          </button>
-          <div class="santa-hud-actions">
-            <button type="button" id="btn-santa-locate" class="santa-mini-btn santa-locate-btn" title="Center camera on SANTA1">Locate</button>
-            <button type="button" id="btn-santa-follow" class="santa-mini-btn" title="Lock camera to track SANTA1 continuously" aria-pressed="false">Follow</button>
-            <button type="button" id="btn-santa-collapse" class="santa-mini-btn santa-mini-icon" title="Expand SANTA1 telemetry card" aria-label="Expand SANTA1 card" aria-expanded="false">+</button>
-            <button type="button" id="btn-santa-close" class="santa-mini-btn santa-mini-icon" title="Hide SANTA1 tracker overlay (N)" aria-label="Hide SANTA1 overlay">×</button>
-          </div>
-        </div>
-
-        <div id="santa-hud-body" class="santa-hud-body">
-          <div class="santa-route-box">
-            <div class="santa-route-row">
-              <span class="santa-route-k" id="santa-route-label">NEXT WAYPOINT</span>
-              <span class="santa-eta mono" id="santa-eta-val">ETA --:--</span>
-            </div>
-            <div class="santa-city-main" id="santa-city-main">Acquiring transponder...</div>
-            <div class="santa-city-sub" id="santa-city-sub">North Pole -> Global UTC Route</div>
-            <div class="santa-progress-track" title="Global 25-hour route completion">
-              <div class="santa-progress-fill" id="santa-progress-bar" style="width:0%"></div>
-            </div>
-          </div>
-
-          <div class="santa-kpi-grid">
-            <div class="santa-kpi-cell">
-              <span class="santa-kpi-k">Presents Delivered</span>
-              <span class="santa-kpi-v mono" id="santa-gifts-val">0</span>
-            </div>
-            <div class="santa-kpi-cell">
-              <span class="santa-kpi-k">Kinematics / Azimuth</span>
-              <span class="santa-kpi-v mono" id="santa-speed-val">Mach 0.0</span>
-            </div>
-            <div class="santa-kpi-cell">
-              <span class="santa-kpi-k">Stops Cleared</span>
-              <span class="santa-kpi-v mono" id="santa-stops-val">0 / 418</span>
-            </div>
-            <div class="santa-kpi-cell">
-              <span class="santa-kpi-k" id="santa-fl-label">Florida ETA (EST)</span>
-              <span class="santa-kpi-v mono" id="santa-fl-val">11:13 PM</span>
-            </div>
-          </div>
-
-          <div class="santa-hud-foot">
-            <span class="mono" id="santa-coords-val">0.00N, 0.00E · SoFlo -- km</span>
-            <span class="santa-foot-note" id="santa-mode-note">420-stop UTC schedule</span>
-          </div>
-        </div>
-      </section>
 
       <!-- Minimal Floating Stage HUD Controls -->
       <div class="stage-controls" aria-label="Globe camera controls">
@@ -846,11 +776,9 @@
   <script src="vendor/topojson-client.min.js"></script>
 
   <!-- v2 Real-Data SOCC Threat Intelligence Modules -->
-  <script src="js/santa-tracker.js?v=sleigh3"></script>
-  <script src="js/santa-sleigh-model.js?v=sleigh3"></script>
-  <script src="js/earth-renderer.js?v=santa4"></script>
-  <script src="js/siem-client.js?v=mob6"></script>
-  <script src="js/app.js?v=santa4"></script>
+  <script src="js/earth-renderer.js?v=mob7"></script>
+  <script src="js/siem-client.js?v=mob7"></script>
+  <script src="js/app.js?v=mob7"></script>
   <script src="js/animated-favicon.js?v=globe2"></script>
 </body>
 </html>
