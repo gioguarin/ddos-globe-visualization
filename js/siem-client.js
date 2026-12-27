@@ -810,6 +810,24 @@
         quarantinedPayloads: Number(aiRaw.quarantined_payloads ?? 0) || 0
       } : null;
 
+      const defRaw = raw.proactive_defense || raw.proactiveDefense || null;
+      const proactiveDefense = defRaw && typeof defRaw === 'object' ? {
+        quarantinedPayloads: Number(defRaw.quarantined_payloads ?? 0) || 0,
+        gvisorDetonations: Number(defRaw.gvisor_detonations ?? 0) || 0,
+        qualifiedCampaigns: Number(defRaw.qualified_campaigns ?? 0) || 0,
+        qualifiedThreatHosts: Number(defRaw.qualified_threat_hosts ?? 0) || 0,
+        iocsAcceptedTotal: Number(defRaw.iocs_accepted_total ?? 0) || 0,
+        urlhausAccepted: Number(defRaw.urlhaus_accepted ?? 0) || 0,
+        threatfoxAccepted: Number(defRaw.threatfox_accepted ?? 0) || 0,
+        cleanAcceptancePct: Number(defRaw.clean_acceptance_pct ?? 100),
+        confirmedTakedowns: Number(defRaw.confirmed_takedowns ?? 0) || 0,
+        indexedOfflineTotal: Number(defRaw.indexed_offline_total ?? 0) || 0,
+        activeInBlockfeeds: Number(defRaw.active_in_blockfeeds ?? 0) || 0,
+        ispLartedTotal: Number(defRaw.isp_larted_total ?? 0) || 0,
+        dnsBlocklistedTotal: Number(defRaw.dns_blocklisted_total ?? 0) || 0,
+        recentDisclosures: Array.isArray(defRaw.recent_disclosures) ? defRaw.recent_disclosures : []
+      } : null;
+
       if (aiTraps && aiTraps.canaryTripwires > 0 && !vectorCounts.canary) {
         vectorCounts.canary = aiTraps.canaryTripwires;
       }
@@ -826,7 +844,8 @@
         topPorts: topPorts,
         topMitre: topMitre,
         timeline: timeline,
-        aiTraps: aiTraps
+        aiTraps: aiTraps,
+        proactiveDefense: proactiveDefense
       };
     }
 

@@ -236,6 +236,13 @@
         aofTripwiresVal: $('aof-tripwires-val'),
         aofSharePct: $('aof-share-pct'),
         aofShareBar: $('aof-share-bar'),
+        defLiveBadge: $('def-live-badge'),
+        defQuarantinedVal: $('def-quarantined-val'),
+        defReportedVal: $('def-reported-val'),
+        defOfflineVal: $('def-offline-val'),
+        defCampaignsVal: $('def-campaigns-val'),
+        defFootNote: $('def-foot-note'),
+        btnOpenProactiveLog: $('btn-open-proactive-log'),
         mobileSparkArea: $('mobile-spark-area'),
         mobileSparkLine: $('mobile-spark-line'),
 
@@ -636,6 +643,26 @@
       if (this.dom.aofLiveBadge) {
         this.dom.aofLiveBadge.textContent = liveTrapsNum > 0 ? (liveTrapsNum + ' LIVE · 6 NODES') : '6 NODES';
         this.dom.aofLiveBadge.classList.toggle('aof-badge-hot', liveTrapsNum > 0);
+      }
+
+      // Proactive Defense & Upstream Disclosure Metrics (sanitized abuse.ch rollup)
+      const def = this.state.serverStats && this.state.serverStats.proactiveDefense;
+      if (def) {
+        if (this.dom.defQuarantinedVal) this.dom.defQuarantinedVal.textContent = formatCompact(def.quarantinedPayloads);
+        if (this.dom.defReportedVal) this.dom.defReportedVal.textContent = formatCompact(def.iocsAcceptedTotal);
+        if (this.dom.defOfflineVal) this.dom.defOfflineVal.textContent = formatCompact(def.indexedOfflineTotal);
+        if (this.dom.defCampaignsVal) this.dom.defCampaignsVal.textContent = formatCompact(def.qualifiedCampaigns);
+        if (this.dom.defLiveBadge) {
+          this.dom.defLiveBadge.textContent = def.iocsAcceptedTotal > 0 ? (def.iocsAcceptedTotal + ' ACCEPTED') : 'ABUSE.CH';
+        }
+        if (this.dom.defFootNote) {
+          const noteParts = [
+            'UH ' + Number(def.urlhausAccepted || 0) + ' · TF ' + Number(def.threatfoxAccepted || 0),
+          ];
+          if (def.confirmedTakedowns > 0) noteParts.push(def.confirmedTakedowns + ' takedown(s)');
+          if (def.ispLartedTotal > 0) noteParts.push(def.ispLartedTotal + ' LARTed');
+          this.dom.defFootNote.textContent = noteParts.join(' · ');
+        }
       }
 
       // Sparkline
@@ -1356,6 +1383,17 @@
 
       if (btnCompare) btnCompare.addEventListener('click', () => setCompareOpen(compareModal.classList.contains('hidden')));
       if (mobileBtnCompare) mobileBtnCompare.addEventListener('click', () => setCompareOpen(true));
+      if (this.dom.btnOpenProactiveLog) {
+        this.dom.btnOpenProactiveLog.addEventListener('click', () => {
+          setCompareOpen(true);
+          setTimeout(() => {
+            const card = document.getElementById('cmp-proactive-card');
+            if (card && typeof card.scrollIntoView === 'function') {
+              card.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+            }
+          }, 90);
+        });
+      }
       if (compareClose) compareClose.addEventListener('click', () => setCompareOpen(false));
       if (compareBackdrop) compareBackdrop.addEventListener('click', () => setCompareOpen(false));
       if (compareRefresh) compareRefresh.addEventListener('click', () => this._loadComparisonData(true));
@@ -1784,6 +1822,53 @@
         if (ovEl) ovEl.textContent = String(ov.exact_ip_matches_30d_count || 0) + ' (30d)';
         if (ovSubEl) {
           ovSubEl.textContent = (ov.exact_ip_matches_window_count || 0) + ' in 24h · ' + ((ov.shared_asns || []).length) + ' shared ASNs · ' + ((ov.shared_countries || []).length) + ' shared countries';
+        }
+
+        const defSummaryEl = document.getElementById('cmp-def-summary');
+        const defTableEl = document.getElementById('cmp-def-table');
+        const rawDef = data.proactive_defense || null;
+        const defData = rawDef || (this.state.serverStats && this.state.serverStats.proactiveDefense ? {
+          quarantined_payloads: this.state.serverStats.proactiveDefense.quarantinedPayloads,
+          gvisor_detonations: this.state.serverStats.proactiveDefense.gvisorDetonations,
+          qualified_campaigns: this.state.serverStats.proactiveDefense.qualifiedCampaigns,
+          iocs_accepted_total: this.state.serverStats.proactiveDefense.iocsAcceptedTotal,
+          urlhaus_accepted: this.state.serverStats.proactiveDefense.urlhausAccepted,
+          threatfox_accepted: this.state.serverStats.proactiveDefense.threatfoxAccepted,
+          clean_acceptance_pct: this.state.serverStats.proactiveDefense.cleanAcceptancePct,
+          confirmed_takedowns: this.state.serverStats.proactiveDefense.confirmedTakedowns,
+          indexed_offline_total: this.state.serverStats.proactiveDefense.indexedOfflineTotal,
+          isp_larted_total: this.state.serverStats.proactiveDefense.ispLartedTotal,
+          dns_blocklisted_total: this.state.serverStats.proactiveDefense.dnsBlocklistedTotal,
+          recent_disclosures: this.state.serverStats.proactiveDefense.recentDisclosures,
+        } : null);
+        if (defSummaryEl && defData) {
+          defSummaryEl.innerHTML = [
+            '<span class="cmp-def-pill">' + formatCompact(defData.quarantined_payloads || 0) + ' Trapped Payloads</span>',
+            '<span class="cmp-def-pill is-ok">' + formatCompact(defData.iocs_accepted_total || 0) + ' Accepted Upstream (UH ' + Number(defData.urlhaus_accepted || 0) + ' / TF ' + Number(defData.threatfox_accepted || 0) + ')</span>',
+            '<span class="cmp-def-pill is-ok">' + Number(defData.confirmed_takedowns || 0) + ' Confirmed Takedowns · ' + Number(defData.isp_larted_total || 0) + ' LARTed</span>',
+            '<span class="cmp-def-pill is-muted">' + Number(defData.indexed_offline_total || 0) + ' Indexed Offline · ' + Number(defData.dns_blocklisted_total || 0) + ' Blocklisted</span>',
+          ].join('');
+        }
+        if (defTableEl && defData) {
+          const disc = Array.isArray(defData.recent_disclosures) ? defData.recent_disclosures : [];
+          if (disc.length === 0) {
+            defTableEl.innerHTML = '<div class="empty-inline">No upstream malware disclosures recorded yet.</div>';
+          } else {
+            defTableEl.innerHTML =
+              '<table class="cmp-table"><thead><tr><th>UTC</th><th>Channel</th><th>Host (/16 Masked)</th><th>Classification</th><th>Tags</th><th>Upstream Status</th></tr></thead><tbody>' +
+              disc.map((d) => {
+                const stCls = d.verdict_code === 'confirmed_takedown' ? 'cmp-val-hp' : (d.verdict_code === 'active_in_feeds' ? 'cmp-val-oa' : '');
+                return '<tr>' +
+                  '<td class="mono">' + escapeHtml(d.date_utc || '') + '</td>' +
+                  '<td class="mono">' + escapeHtml(d.platform || '') + '</td>' +
+                  '<td class="mono">' + escapeHtml(d.masked_host || 'redacted') + '</td>' +
+                  '<td class="mono">' + escapeHtml((d.threat_type || d.ioc_type || '').replaceAll('_', ' ')) + '</td>' +
+                  '<td class="mono">' + escapeHtml((d.tags || []).join(', ') || '-') + '</td>' +
+                  '<td class="mono ' + stCls + '">' + escapeHtml(d.verdict_label || d.verdict_code || '') + '</td>' +
+                '</tr>';
+              }).join('') +
+              '</tbody></table>';
+          }
         }
 
         // Vector Bars

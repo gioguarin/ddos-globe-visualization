@@ -3645,3 +3645,51 @@ html, body {
   background: transparent !important;
   color: var(--text-muted) !important;
 }
+
+/* Proactive Defense Left Rail & Comparison Disclosures */
+.proactive-rail-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 10px;
+}
+
+.proactive-foot-note {
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cmp-def-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.cmp-def-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 600;
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  background: rgba(15, 23, 42, 0.55);
+  color: #bae6fd;
+}
+
+.cmp-def-pill.is-ok {
+  border-color: rgba(52, 211, 153, 0.45);
+  background: rgba(16, 185, 129, 0.14);
+  color: #6ee7b7;
+}
+
+.cmp-def-pill.is-muted {
+  border-color: var(--border-subtle);
+  background: var(--bg-panel);
+  color: var(--text-secondary);
+}
