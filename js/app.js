@@ -659,7 +659,7 @@
           const noteParts = [
             'UH ' + Number(def.urlhausAccepted || 0) + ' · TF ' + Number(def.threatfoxAccepted || 0),
           ];
-          if (def.confirmedTakedowns > 0) noteParts.push(def.confirmedTakedowns + ' takedown(s)');
+          if (def.confirmedTakedowns > 0) noteParts.push(def.confirmedTakedowns + ' verified offline');
           if (def.ispLartedTotal > 0) noteParts.push(def.ispLartedTotal + ' LARTed');
           this.dom.defFootNote.textContent = noteParts.join(' · ');
         }
@@ -1845,7 +1845,7 @@
           defSummaryEl.innerHTML = [
             '<span class="cmp-def-pill">' + formatCompact(defData.quarantined_payloads || 0) + ' Trapped Payloads</span>',
             '<span class="cmp-def-pill is-ok">' + formatCompact(defData.iocs_accepted_total || 0) + ' Accepted Upstream (UH ' + Number(defData.urlhaus_accepted || 0) + ' / TF ' + Number(defData.threatfox_accepted || 0) + ')</span>',
-            '<span class="cmp-def-pill is-ok">' + Number(defData.confirmed_takedowns || 0) + ' Confirmed Takedowns · ' + Number(defData.isp_larted_total || 0) + ' LARTed</span>',
+            '<span class="cmp-def-pill is-ok">' + Number(defData.confirmed_takedowns || 0) + ' Verified Offline (Was Live) · ' + Number(defData.isp_larted_total || 0) + ' LARTed</span>',
             '<span class="cmp-def-pill is-muted">' + Number(defData.indexed_offline_total || 0) + ' Indexed Offline · ' + Number(defData.dns_blocklisted_total || 0) + ' Blocklisted</span>',
           ].join('');
         }
